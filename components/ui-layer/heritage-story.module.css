@@ -40,6 +40,7 @@
 .hero {
   padding-block: clamp(54px, 10vw, 115px) clamp(45px, 7vw, 80px);
 }
+.tribe { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
 .heroImage {
   position: relative;
   min-height: clamp(370px, 44vw, 510px);
@@ -47,7 +48,7 @@
   place-items: center;
   background: radial-gradient(ellipse at center, #1c1c1c, #000 72%);
 }
-.hero h1, .story h2 { font-size: clamp(1.9rem, 4.5vw, 3.65rem); font-weight: 400; line-height: 1.03; letter-spacing: -.085em; }
+.hero h1, .story h2 { font-size: clamp(1.9rem, 4.5vw, 3.65rem); font-weight: 400; line-height: 1.03; letter-spacing: -.1em; }
 .hero h1 { margin-block: .27em .2em; }
 .hero h1:focus { outline: none; }
 .story h2 { margin: 0 0 .55em; }
