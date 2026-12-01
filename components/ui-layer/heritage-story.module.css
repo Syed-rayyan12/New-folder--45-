@@ -1,6 +1,7 @@
 ﻿.screen {
   --accent: var(--map-green, #67f163);
   --line: #ffffff26;
+  --note-border: 4px solid var(--accent);
   position: absolute;
   inset: 0;
   z-index: 16;
@@ -32,16 +33,16 @@
 .label::before { content: ''; width: 22px; height: 1px; background: var(--accent); }
 .hero, .tribe {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: clamp(24px, 5vw, 60px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(20px, 3.5vw, 42px);
 }
 .hero {
   padding-block: clamp(54px, 10vw, 115px) clamp(45px, 7vw, 80px);
 }
-.tribe { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .heroImage {
   position: relative;
-  min-height: 240px;
+  min-height: clamp(370px, 44vw, 510px);
   display: grid;
   place-items: center;
   background: radial-gradient(ellipse at center, #1c1c1c, #000 72%);
@@ -58,8 +59,9 @@
   scroll-margin-top: 24px;
 }
 .chapter p + p { margin-top: 1.1em; }
-.chapter p.refrain { margin-top: 26px; padding-left: 15px; border-left: 1px solid var(--accent); color: #fff; }
-.chapter p.callout { width: fit-content; max-width: 100%; margin-top: 26px; padding: 4px 0 4px 16px; border-left: 4px solid var(--accent); color: #fff; font-weight: 600; }
+.tribe p + p { margin-top: .8em; }
+.chapter p.refrain, .chapter p.callout { width: fit-content; max-width: 100%; margin-top: 26px; padding: 4px 0 4px 16px; border-left: var(--note-border); color: #fff; }
+.chapter p.callout { font-weight: 600; }
 .screen button, .screen a {
   display: inline-flex;
   align-items: center;
@@ -88,5 +90,5 @@
 @media (max-width: 720px) {
   .hero, .tribe { grid-template-columns: minmax(0, 1fr); }
   .hero h1, .story h2 { font-size: clamp(1.9rem, 6.4vw, 3.2rem); }
-  .heroImage { height: clamp(260px, 65vw, 400px); }
+  .heroImage { min-height: 0; height: clamp(300px, 82vw, 480px); }
 }
