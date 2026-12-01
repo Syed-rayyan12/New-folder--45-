@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useEffect, useRef } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUpRight } from 'lucide-react'
+import { ArrowDown, ArrowLeft } from 'lucide-react'
 import type { MockupAsset } from '@/lib/mockups'
 import styles from './heritage-story.module.css'
 
@@ -23,44 +23,44 @@ export function HeritageStory({ asset, color, seed, onBack }: {
   return (
     <section className={styles.screen} aria-labelledby="heritage-story-title">
       <nav className={styles.nav} aria-label="Story navigation">
-        <button type="button" onClick={onBack}><ArrowLeft size={16} /> Back to mockup</button>
+        <button type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to your mockup</button>
         <span>PRVLG HERITAGE</span>
       </nav>
 
       <article className={styles.story}>
         <header className={styles.hero}>
-          <div>
-            <p className={styles.label}>The Heritage Story</p>
-            <h1 id="heritage-story-title" ref={heading} tabIndex={-1}>Many origins.<br /><em>One humanity.</em></h1>
-          </div>
-          <div className={styles.intro}>
-            <p>PRVLG HERITAGE is a UK-based premium streetwear brand shaped by the cultures, traditions and histories that meet here. Our clothes celebrate where we come from and the people we meet along the way.</p>
-            <a href="#heritage-emblem">Discover your emblem <ArrowDown size={16} /></a>
-          </div>
+          <p className={styles.label}>Who we are</p>
+          <h1 id="heritage-story-title" ref={heading} tabIndex={-1}>Many cultures.<br />Many journeys.<br />One humanity.</h1>
+          <p className={styles.intro}>PRVLG HERITAGE is a UK-based premium streetwear brand born where countless cultures, traditions and histories coexist. That diversity inspires us to take pride in our roots and recognise what connects us.</p>
+          <a href="#heritage-what-we-carry">Explore the story <ArrowDown size={16} aria-hidden="true" /></a>
         </header>
 
-        <section id="heritage-emblem" className={styles.feature} aria-labelledby="heritage-emblem-title">
-          <figure className={styles.figure}>
-            <div className={styles.preview}><StoryMockup asset={asset} color={color} seed={seed} replay={0} active={false} /></div>
-            <figcaption>Your personalised collection mockup</figcaption>
-          </figure>
-          <div className={styles.chapter}>
-            <p className={styles.label}>The emblem</p>
-            <h2 id="heritage-emblem-title">Your journey has a shape.</h2>
-            <p>Choose where you began and where you are today. We use sacred geometry and numerology to turn the direction between those places into a mark you can wear.</p>
-          </div>
+        <section id="heritage-what-we-carry" className={styles.chapter} aria-labelledby="heritage-carry-title">
+          <h2 id="heritage-carry-title">What we carry</h2>
+          <p>Where we come from is part of who we are. So are the journeys we undertake, the connections we make and the legacy we choose to leave behind. There is room to take pride in our own heritage and celebrate the traditions of others.</p>
+          <p>Through sacred geometry, numerology and purposeful design, we give clothing a deeper meaning. Every symbol carries significance and every collection tells a story. PRVLG HERITAGE is for everyone who takes pride in their roots, whatever their nationality, ethnicity or cultural background.</p>
+          <p className={styles.refrain}>Wear your identity. Wear your pride. Wear the legacy.</p>
         </section>
 
-        <section className={styles.closing} aria-labelledby="heritage-tribe-title">
-          <div>
-            <p className={styles.label}>Find your tribe</p>
-            <h2 id="heritage-tribe-title">Your direction is shared.</h2>
-          </div>
-          <div>
-            <p>Someone you have never met may carry the same emblem. Your languages, traditions and stories may differ, yet your journeys align. The mark honours your roots and the connection you share.</p>
-            <button type="button" onClick={onBack}>Return to your mockup <ArrowUpRight size={17} /></button>
-          </div>
+        <figure className={styles.figure}>
+          <div className={styles.preview}><StoryMockup asset={asset} color={color} seed={seed} replay={0} active={false} /></div>
+          <figcaption>Your personalised collection mockup</figcaption>
+        </figure>
+
+        <section className={styles.chapter} aria-labelledby="heritage-tribe-title">
+          <p className={styles.label}>Find your tribe</p>
+          <h2 id="heritage-tribe-title">Our origins may differ.<br />Our journeys can align.</h2>
+          <p>Across generations, people have travelled, migrated and put down new roots, forming connections across borders and cultures. When you choose your place of origin and your current location, we translate the direction of your journey into a sacred geometric emblem.</p>
+          <p>Somewhere in the world, someone you have never met may carry the very same emblem. Your languages, traditions and stories may differ, yet your journeys share a direction. That is what it means to find your tribe.</p>
+          <p>Your emblem honours where you began, where you are today and the people whose paths align with yours. It carries a part of your identity into the future.</p>
+          <p className={styles.refrain}>Many origins. Shared directions. One humanity.</p>
         </section>
+
+        <footer className={styles.closing}>
+          <h2>Wear the legacy.</h2>
+          <p>Discover your emblem. Find your tribe.</p>
+          <button type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to your mockup</button>
+        </footer>
       </article>
     </section>
   )
