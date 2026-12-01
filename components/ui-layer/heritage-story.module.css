@@ -80,7 +80,7 @@
 
 .hero {
   min-height: min(530px, 70dvh);
-  align-items: end;
+  align-items: start;
   background: radial-gradient(ellipse at 82% 0%, #2a4331, #18271d 66%, #142018);
   border-color: #a0bf9533;
 }
@@ -88,12 +88,13 @@
 .heroTitle { min-width: 0; }
 .hero h1, .closing h2 {
   margin: 14px 0 0;
-  font-size: clamp(2.35rem, 5.6vw, 5.55rem);
+  font-size: clamp(1.75rem, 4.6vw, 4.5rem);
   font-weight: 600;
   letter-spacing: -.065em;
   line-height: 1;
 }
 
+.hero h1 { font-size: clamp(1.5rem, 3.6vw, 3.5rem); }
 .hero h1:focus { outline: none; }
 .hero em { color: var(--story-accent); font-style: normal; }
 .heroIntro { max-width: 38ch; }
@@ -107,13 +108,15 @@
 
 .feature { background: #1c2a20; }
 .tribe {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(12px, 4vw, 56px);
   align-items: start;
   background: radial-gradient(ellipse at 23% 18%, #243a2a, #18251c 72%);
 }
 
 .chapter h2, .tribe h2 {
   margin: 0 0 20px;
-  font-size: clamp(1.85rem, 3.7vw, 3.7rem);
+  font-size: clamp(1.45rem, 2.9vw, 2.85rem);
   line-height: 1.06;
   letter-spacing: -.05em;
   text-wrap: balance;
@@ -152,15 +155,15 @@
   text-align: center;
 }
 
-.closing h2 { margin: 0; font-size: clamp(2.5rem, 7vw, 6rem); }
+.closing h2 { margin: 0; font-size: clamp(1.8rem, 4.8vw, 4.6rem); }
 .closing button { color: var(--story-accent); }
 
 @media (max-width: 760px) {
   .nav { min-height: 64px; }
   .nav span { text-align: right; font-size: 10px; }
-  .hero, .feature, .tribe { grid-template-columns: minmax(0, 1fr); }
+  .hero, .feature { grid-template-columns: minmax(0, 1fr); }
   .hero { min-height: auto; padding-block: clamp(32px, 8vw, 56px); }
-  .hero h1 { font-size: clamp(1.95rem, 8.5vw, 4.2rem); }
+  .hero h1 { font-size: clamp(1.5rem, 5.4vw, 2.75rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
