@@ -14,7 +14,7 @@ export const techEarthFragment = `
   varying vec2 vUv;varying vec3 vp;varying vec3 vNormal;varying vec3 vPositionNormal;
   void main(){
     float land=1.-smoothstep(.15,.7,texture2D(landMask,vUv).r);
-    vec3 water=vec3(.008,.019,.015);
+    vec3 water=vec3(.015,.032,.026);
     vec3 base=mix(water,glowColor*.045,land);
     float rim=pow(max(0.,bias+scale*abs(dot(normalize(vNormal),normalize(vPositionNormal)))),power);
     if(vp.y>time && vp.y<time+20.){
@@ -25,7 +25,7 @@ export const techEarthFragment = `
     vec3 surface=texture2D(map,vUv).rgb;
     float detail=max(surface.r,max(surface.g,surface.b));
     // Country-map detail has its own color, separate from the atmosphere.
-    vec3 greenSurface=mapColor*detail*mix(.14,1.,land);
+    vec3 greenSurface=mapColor*detail*mix(.24,1.,land);
     gl_FragColor=vec4(base+greenSurface,1.);
   }
 `
