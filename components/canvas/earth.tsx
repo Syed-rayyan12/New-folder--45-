@@ -2,7 +2,7 @@
 
 import { useFrame, useLoader } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, PlaneGeometry } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, PlaneGeometry, RepeatWrapping } from 'three'
 import { useJourney } from '@/lib/store'
 import { techEarthVertex, techEarthFragment, atmosphereVertex, atmosphereFragment } from '@/lib/ghostcat-earth-shaders'
 import { LocalTextureLoader } from '@/lib/local-texture-loader'
@@ -42,6 +42,12 @@ export const Earth = memo(function Earth() {
   const isMobile = useJourney(s => s.isMobile)
   const reduced = useJourney(s => s.reducedMotion)
   const [map, glow, landMask] = useLoader(LocalTextureLoader,[`/vendor/ghostcat-earth/earth-${isMobile?2048:4096}.jpg`,'/vendor/ghostcat-earth/glow.png','/textures/earth-specular.jpg'])
+  useEffect(() => {
+    for (const texture of [map, landMask]) {
+      texture.wrapS = RepeatWrapping
+      texture.needsUpdate = true
+    }
+  }, [map, landMask])
   const uniforms = useMemo(()=>({
     map:{value:map},landMask:{value:landMask},glowColor:{value:new Color(GLOBE_COLOR)},mapColor:{value:new Color(MAP_OUTLINE_COLOR)},scale:{value:-1},bias:{value:1},power:{value:3.3},time:{value:100},
   }),[map,landMask])

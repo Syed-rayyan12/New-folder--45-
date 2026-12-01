@@ -8,9 +8,8 @@ import { createGlobeBrandSurface } from '@/lib/globe-brand-pose'
 
 export type GlobeBrandTarget={x:number;y:number;width:number}
 
-// see.jpeg: dark translucent green ink with a fine, subdued green edge.
-const GLOBE_LOGO_COLOR = '#258d13'
-const GLOBE_LOGO_OPACITY = 0.48
+const GLOBE_LOGO_COLOR = '#60cd46'
+const GLOBE_LOGO_OPACITY = 0.78
 const brandVertex=`
   varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
   void main(){vUv=uv;vNormal=normalize(normalMatrix*normal);vec4 view=modelViewMatrix*vec4(position,1.);vView=normalize(-view.xyz);gl_Position=projectionMatrix*view;}
