@@ -3,13 +3,14 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useRef } from 'react'
 import { ArrowDown, ArrowLeft } from 'lucide-react'
-import type { MockupAsset } from '@/lib/mockups'
+import { DEFAULT_MOCKUPS, type MockupAsset } from '@/lib/mockups'
 import styles from './heritage-story.module.css'
 
 const StoryMockup = dynamic(() => import('./mockup-3d-viewer'), {
   ssr: false,
   loading: () => <span role="status">Preparing your mockup…</span>,
 })
+const hoodie = DEFAULT_MOCKUPS.find(asset => asset.id === 'original-hoodie')!
 
 export function HeritageStory({ asset, color, seed, onBack }: {
   asset: MockupAsset
@@ -29,10 +30,15 @@ export function HeritageStory({ asset, color, seed, onBack }: {
 
       <article className={styles.story}>
         <header className={styles.hero}>
-          <p className={styles.label}>Who we are</p>
-          <h1 id="heritage-story-title" ref={heading} tabIndex={-1}>Many cultures.<br />Many journeys.<br />One humanity.</h1>
-          <p className={styles.intro}>PRVLG HERITAGE is a UK-based premium streetwear brand born where countless cultures, traditions and histories coexist. That diversity inspires us to take pride in our roots and recognise what connects us.</p>
-          <a href="#heritage-what-we-carry">Explore the story <ArrowDown size={16} aria-hidden="true" /></a>
+          <div>
+            <p className={styles.label}>Who we are</p>
+            <h1 id="heritage-story-title" ref={heading} tabIndex={-1}>Many Cultures.<br />Many Journeys.<br />One Humanity.</h1>
+            <p className={styles.intro}>PRVLG HERITAGE is a UK-based premium streetwear brand born where countless cultures, traditions and histories coexist. That diversity inspires us to take pride in our roots and recognise what connects us.</p>
+            <a href="#heritage-what-we-carry">Explore the story <ArrowDown size={16} aria-hidden="true" /></a>
+          </div>
+          <div className={styles.heroImage}>
+            <StoryMockup asset={hoodie} color={color} seed={seed} replay={0} active={false} />
+          </div>
         </header>
 
         <section id="heritage-what-we-carry" className={styles.chapter} aria-labelledby="heritage-carry-title">
@@ -42,10 +48,10 @@ export function HeritageStory({ asset, color, seed, onBack }: {
           <p className={styles.refrain}>Wear your identity. Wear your pride. Wear the legacy.</p>
         </section>
 
-        <figure className={styles.figure}>
+        {asset.id !== hoodie.id && <figure className={styles.figure}>
           <div className={styles.preview}><StoryMockup asset={asset} color={color} seed={seed} replay={0} active={false} /></div>
           <figcaption>Your personalised collection mockup</figcaption>
-        </figure>
+        </figure>}
 
         <section className={styles.chapter} aria-labelledby="heritage-tribe-title">
           <p className={styles.label}>Find your tribe</p>

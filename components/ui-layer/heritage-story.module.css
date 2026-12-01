@@ -30,13 +30,23 @@
 .nav span { text-align: right; }
 .label { display: flex; align-items: center; gap: 12px; }
 .label::before { content: ''; width: 22px; height: 1px; background: var(--accent); }
-.hero, .chapter, .closing { padding-inline: clamp(0px, calc((100vw - 650px) / 8), 120px); }
+.chapter, .closing { padding-inline: clamp(0px, calc((100vw - 650px) / 8), 120px); }
 .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 60px);
   padding-block: clamp(54px, 10vw, 115px) clamp(45px, 7vw, 80px);
-  background: radial-gradient(ellipse at 70% 15%, #ffffff09, transparent 66%);
+}
+.heroImage {
+  position: relative;
+  height: clamp(280px, 42vw, 480px);
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #1c1c1c, #000 72%);
 }
 .hero h1, .story h2 { font-weight: 400; letter-spacing: -.075em; }
-.hero h1 { margin-block: .27em .32em; font-size: clamp(2.5rem, 8vw, 6.7rem); line-height: .97; }
+.hero h1 { margin-block: .27em .32em; font-size: clamp(2.3rem, 5.65vw, 4.7rem); line-height: .97; }
 .hero h1:focus { outline: none; }
 .story h2 { margin: 0 0 .55em; font-size: clamp(1.95rem, 5.2vw, 4rem); line-height: 1.05; }
 .chapter .label { margin-bottom: 20px; }
@@ -70,6 +80,10 @@
   border: 1px solid var(--line);
   background: radial-gradient(ellipse at center, #272727, #0b0b0b 75%);
 }
-.preview :global(.mockup-3d-viewer) { touch-action: pan-y; }
+.heroImage :global(.mockup-3d-viewer), .preview :global(.mockup-3d-viewer) { touch-action: pan-y; }
 .figure figcaption { margin-top: 12px; color: #bdbdbd; font-size: .72rem; }
 .closing { border-top: 1px solid var(--line); padding-block: clamp(42px, 8vw, 98px); }
+@media (max-width: 720px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero h1 { font-size: clamp(2.3rem, 8vw, 4rem); }
+}
