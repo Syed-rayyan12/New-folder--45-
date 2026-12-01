@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { DEFAULT_MOCKUPS, GARMENT_COLORS, type MockupAsset } from '@/lib/mockups'
 import { useJourney } from '@/lib/store'
-import { WaitlistCard } from './waitlist-card'
+import { HeritageStory } from './heritage-story'
 import { MockupCarousel } from './mockup-carousel'
+import { GlobeReturn } from './globe-return'
 
 function BackDesignTabs() {
   const design=useJourney(s=>s.backDesign)
@@ -20,7 +21,7 @@ function BackDesignTabs() {
 }
 
 export function GarmentWorld() {
-  const {origin,destination,emblemSeed,setStage}=useJourney()
+  const {origin,destination,emblemSeed}=useJourney()
   const assets: MockupAsset[] = DEFAULT_MOCKUPS
   const selected=useJourney(s=>s.mockupId)
   const setSelected=useJourney(s=>s.setMockup)
@@ -46,12 +47,21 @@ export function GarmentWorld() {
     {name:'Orange',value:'#ff7834'},{name:'Red',value:'#ff3d4d'},
   ]:GARMENT_COLORS
   const [replay,setReplay]=useState(0)
-  const [waitlist,setWaitlist]=useState(false)
+  const [storyOpen,setStoryOpen]=useState(false)
   const heading=useRef<HTMLHeadingElement>(null)
-  useEffect(()=>{heading.current?.focus({preventScroll:true})},[])
+  const storyTrigger=useRef<HTMLButtonElement>(null)
+  const returningFromStory=useRef(false)
+  useEffect(()=>{
+    if (storyOpen) return
+    const target = returningFromStory.current ? storyTrigger.current : heading.current
+    target?.focus({preventScroll:true})
+  },[storyOpen])
   const asset=assets.find(item=>item.id===selected)||assets[0]
-  if(waitlist)return <WaitlistCard onBack={()=>setWaitlist(false)}/>
   if(!origin||!destination)return null
+  if(storyOpen)return <HeritageStory asset={asset} color={color} seed={emblemSeed} onBack={()=>{
+    returningFromStory.current=true
+    setStoryOpen(false)
+  }}/>
   const choose=(item:MockupAsset)=>{setSelected(item.id);setReplay(value=>value+1)}
   const carousel=<MockupCarousel assets={assets} asset={asset} color={color} seed={emblemSeed} replay={replay} onChoose={choose}/>
   return <section className="mockup-studio" aria-label="Your garment mockup studio">
@@ -65,8 +75,8 @@ export function GarmentWorld() {
     </aside>
     <div className={`mockup-center-stage${asset.modelSrc?' has-3d-model':''}`}>{carousel}</div>
     <aside className="mockup-change-panel"><button type="button" className="mockup-change-button" onClick={()=>choose(assets[(assets.findIndex(item=>item.id===asset.id)+1)%assets.length])}>Change mockup <ArrowRight size={16}/></button></aside>
-    <button type="button" className="journey-next mockup-waitlist-next" onClick={()=>setWaitlist(true)}>Join the waitlist <ArrowRight size={16}/></button>
-    <nav className="mockup-globe-return" aria-label="Globe navigation"><button type="button" onClick={()=>setStage('q2')}><ArrowLeft size={12}/> Back to my globe</button></nav>
+    <button ref={storyTrigger} type="button" className="journey-next mockup-story-next" onClick={()=>setStoryOpen(true)}>Read the Heritage Story <ArrowRight aria-hidden="true" size={16}/></button>
+    <GlobeReturn />
   </section>
 }
 

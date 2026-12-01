@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, Pencil, Search, Trash2, X } from 'lucide-react'
 import { filterAudience } from './reference-data'
-import { useDashboard } from './dashboard-data'
+import { useDashboard, useDashboardSearch } from './dashboard-data'
 import styles from './records.module.css'
 
 const unique = (rows, field) => [...new Set(rows.map(row => row[field]))].sort()
@@ -29,7 +29,8 @@ function ProfileDialog({ action, onClose, onSave, onDelete }) {
   </dialog>
 }
 
-export function AudienceRecords({ dashboardSearch = '' }) {
+export function AudienceRecords() {
+  const dashboardSearch = useDashboardSearch()
   const {audience:records,mutate}=useDashboard()
   const [search, setSearch] = useState('')
   const [origin, setOrigin] = useState('')

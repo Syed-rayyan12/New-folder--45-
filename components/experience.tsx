@@ -18,6 +18,33 @@ import { FlatWorldMap } from './ui-layer/flat-world-map'
 
 const SceneCanvas = dynamic(() => import('./canvas/scene-canvas'), { ssr: false })
 const ClothingRailStage = dynamic(() => import('./ui-layer/clothing-rail-stage').then(module=>module.ClothingRailStage), { ssr: false })
+const openCollection = () => useJourney.getState().setStage('rail')
+
+const portalMessages = [
+  ['Your emblem is complete', 'Your journey now has a signature.'],
+  ['Entering the portal', 'From your coordinates to the collection.'],
+  ['Discover the collection', 'Find the piece that carries your story.'],
+]
+
+function EmblemPortal({ onComplete }: { onComplete: () => void }) {
+  const [messageIndex, setMessageIndex] = useState(0)
+  useEffect(() => {
+    const timers = [
+      window.setTimeout(() => setMessageIndex(1), 1600),
+      window.setTimeout(() => setMessageIndex(2), 3200),
+      window.setTimeout(onComplete, 5000),
+    ]
+    return () => timers.forEach(timer => window.clearTimeout(timer))
+  }, [onComplete])
+  const [title, caption] = portalMessages[messageIndex]
+  return <div className="emblem-progress-stage emblem-complete-overlay">
+    <div className="emblem-progress" role="status" aria-atomic="true">
+      <div className="emblem-portal-message" key={title}>
+        <span>{title}</span><small>{caption}</small>
+      </div>
+    </div>
+  </div>
+}
 
 export function Experience() {
   const root=useRef<HTMLElement>(null)
@@ -75,11 +102,6 @@ export function Experience() {
   useEffect(()=>{if(stage!=='intro'&&!introComplete)setIntroComplete(true)},[stage,introComplete])
   useEffect(() => { if (introComplete && stage === 'intro') setStage('q1') }, [introComplete, stage, setStage])
   useEffect(() => {
-    if (stage !== 'reveal' || !emblemReady) return
-    const timer = window.setTimeout(() => setStage('rail'), 5000)
-    return () => window.clearTimeout(timer)
-  }, [stage, emblemReady, reducedMotion, setStage])
-  useEffect(() => {
     if (stage !== 'garment') return
     const timer = window.setTimeout(() => setStage('world'), reducedMotion ? 300 : 2800)
     return () => window.clearTimeout(timer)
@@ -115,7 +137,7 @@ export function Experience() {
         {!flat && webgl && <button ref={expandTrigger} type="button" className="globe-expand-button" onClick={() => setExpanded(true)} aria-haspopup="dialog"><Maximize2 size={15}/><span>Expand globe</span></button>}
         </div></div>
       </>}
-      {stage === 'reveal' && emblemReady && <div className="emblem-progress-stage emblem-complete-overlay"><div className="emblem-progress" role="status"><span>YOUR SACRED SIGNATURE</span><small>Your emblem is complete.</small></div></div>}
+      {stage === 'reveal' && emblemReady && <EmblemPortal onComplete={openCollection} />}
       {(inWorld || transferring) && <GarmentWorld />}
       {onRail && <ClothingRailStage />}
       {!ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}

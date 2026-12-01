@@ -1,9 +1,9 @@
 'use client'
 
-import { cloneElement, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, Search, X } from 'lucide-react'
-import { DashboardData, useDashboard } from './dashboard-data'
+import { DashboardData, DashboardSearch, useDashboard } from './dashboard-data'
 import styles from './main-dashboard.module.css'
 
 const NAV = ['Overview', 'Corridors', 'Audience', 'Campaign', 'Collection', 'Journal', 'Settings']
@@ -46,7 +46,7 @@ function DashboardContent({ children, activePage = 'Overview' }) {
     </header>
     <aside className={styles.sidebar}><nav aria-label="Dashboard navigation">{NAV.map(name => <button type="button" key={name} className={active === name ? styles.active : ''} aria-current={active === name ? 'page' : undefined} onClick={() => navigate(name)}>{name}</button>)}</nav></aside>
     <div className={children ? styles.subpageContent : styles.content}>
-      {children ? cloneElement(children, { dashboardSearch: query }) : <>
+      {children ? <DashboardSearch.Provider value={query}>{children}</DashboardSearch.Provider> : <>
       <section className={styles.metrics} aria-label="Overview metrics">
         <div className={styles.metric}><h2>WAITLIST</h2><i /><strong>{overview.metrics.waitlist.toLocaleString()}</strong><p><span className={styles.mono}>Wishlist profiles</span></p></div>
         <div className={styles.metric}><h2>MARKS GENERATED</h2><strong>{overview.metrics.marks.toLocaleString()}</strong><p>All Time</p></div>

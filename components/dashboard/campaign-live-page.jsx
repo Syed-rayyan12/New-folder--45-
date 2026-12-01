@@ -1,13 +1,18 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useDashboardSearch } from './dashboard-data'
 import styles from './workspace-pages.module.css'
 const EMPTY={total:0,signups:0,completion:0,sources:[],devices:[],campaigns:[],landings:[],daily:[],recent:[],locations:[]}
 function Card({title,children,className=''}) {return <section className={`${styles.card} ${className}`}><header className={styles.cardHead}><h2>{title}</h2></header>{children}</section>}
-export function CampaignPage({dashboardSearch=''}) {
+export function CampaignPage() {
+  const dashboardSearch = useDashboardSearch()
   const data=EMPTY, error=''
   const [period,setPeriod]=useState('7 Days')
-  const today=new Date().toISOString().slice(0,10)
-  const [range,setRange]=useState({from:today,to:today})
+  const [range,setRange]=useState({from:'',to:''})
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0,10)
+    setRange({ from: today, to: today })
+  }, [])
   const search=dashboardSearch.toLowerCase(),visible=rows=>rows.filter(row=>!search||row.join(' ').toLowerCase().includes(search))
   const max=Math.max(1,...data.daily.map(([,n])=>n))
   const points=data.daily.map(([,n],i)=>`${38+i/Math.max(1,data.daily.length-1)*752},${240-n/max*200}`).join(' ')

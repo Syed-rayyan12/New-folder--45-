@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { CheckCheck, Hexagon, Route, TriangleAlert, Users } from 'lucide-react'
-import { useDashboard } from './dashboard-data'
+import { useDashboard, useDashboardSearch } from './dashboard-data'
 import styles from './workspace-pages.module.css'
 
-export function JournalPage({dashboardSearch=''}) {
+export function JournalPage() {
+  const dashboardSearch = useDashboardSearch()
   const {events,mutate}=useDashboard()
   const [category,setCategory]=useState('All Activity'),[status,setStatus]=useState('All')
   const filtered=events.filter(row=>(category==='All Activity'||row.category===category)&&(status==='All'||(status==='Unread'?row.unread:!row.unread))&&(!dashboardSearch||`${row.label} ${row.title} ${row.description}`.toLowerCase().includes(dashboardSearch.toLowerCase())))
