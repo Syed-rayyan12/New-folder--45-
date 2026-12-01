@@ -22,6 +22,7 @@ export interface RailGarment {
 export interface ClothingRailHeroLabels { front: string; back: string; close: string; show: string }
 export interface ClothingRailHeroProps extends React.ComponentProps<"section"> {
   items: RailGarment[];
+  productCategories?: Record<string, string[]>;
   eyebrow?: string;
   heading?: string;
   caption?: string;
@@ -307,7 +308,7 @@ function footprint(h:number,angle:number,sideW=.4) {
   return h*ASPECT*(sideW+(.94-sideW)*ease);
 }
 
-export function ClothingRailHero({items,eyebrow,heading,caption,action,autoplay=false,interval=2600,hanger="wood",labels=DEFAULT_LABELS,onOpenChange,onComplete,className,...rest}:ClothingRailHeroProps) {
+export function ClothingRailHero({items,productCategories,eyebrow,heading,caption,action,autoplay=false,interval=2600,hanger="wood",labels=DEFAULT_LABELS,onOpenChange,onComplete,className,...rest}:ClothingRailHeroProps) {
   const uid=React.useId().replace(/[^a-zA-Z0-9_-]/g,""), count=items.length;
   const stageRef=React.useRef<HTMLDivElement|null>(null);
   const slots=React.useRef<(HTMLButtonElement|null)[]>([]);
@@ -548,13 +549,21 @@ export function ClothingRailHero({items,eyebrow,heading,caption,action,autoplay=
     </div>
     {size.carousel&&count>1&&<div className="relative z-10 mt-1 flex justify-center gap-1.5" role="group" aria-label={labels.show}>{items.map((item,i)=><button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex===i} onClick={()=>{stop();choose(i)}} className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring ${carouselIndex===i?"w-6 bg-foreground":"w-1.5 bg-foreground/25 hover:bg-foreground/45"}`}/>)}</div>}
     <div className="relative z-10 flex flex-col items-center gap-4 px-6 pb-8 pt-4 text-center"><div id={`${uid}-caption`} aria-live="polite" className="min-h-[3.25rem]"><p key={current?.id??"caption"} className="animate-in fade-in text-sm font-medium [animation-duration:300ms] motion-reduce:animate-none">{current?current.name:caption}</p>{current?.description&&<p key={`${current.id}-d`} className="mx-auto mt-1 max-w-[42ch] text-[13px] leading-relaxed text-muted-foreground">{current.description}</p>}</div>{action}</div>
-    {openIndex!==null&&items[openIndex]&&<Detail uid={uid} item={items[openIndex]} index={openIndex} total={count} hanger={hanger} labels={labels} reduced={reduced} source={()=>turns.current[openIndex]?.getBoundingClientRect()??null} onLift={lift=>setLifted(lift?openIndex:null)} onClose={()=>{const index=openIndex;returnFocus.current=index;close();impulse(index,(index%2?1:-1)*44)}}/>}
+    {openIndex!==null&&items[openIndex]&&<Detail uid={uid} items={items} productCategories={productCategories} index={openIndex} hanger={hanger} labels={labels} reduced={reduced} source={()=>turns.current[openIndex]?.getBoundingClientRect()??null} onLift={lift=>setLifted(lift?openIndex:null)} onClose={()=>{const index=openIndex;returnFocus.current=index;close();impulse(index,(index%2?1:-1)*44)}}/>}
   </section>;
 }
 
-function Detail({uid,item,index,total,hanger,labels,reduced,source,onLift,onClose}:{uid:string;item:RailGarment;index:number;total:number;hanger:"wood"|"matte"|"none";labels:ClothingRailHeroLabels;reduced:boolean;source:()=>DOMRect|null;onLift:(lifted:boolean)=>void;onClose:()=>void}) {
+function Detail({uid,items,productCategories,index,hanger,labels,reduced,source,onLift,onClose}:{uid:string;items:RailGarment[];productCategories?: Record<string, string[]>;index:number;hanger:"wood"|"matte"|"none";labels:ClothingRailHeroLabels;reduced:boolean;source:()=>DOMRect|null;onLift:(lifted:boolean)=>void;onClose:()=>void}) {
   const dialogRef=React.useRef<HTMLDivElement|null>(null),figureRef=React.useRef<HTMLDivElement|null>(null),spinRef=React.useRef<HTMLDivElement|null>(null),closeRef=React.useRef<HTMLButtonElement|null>(null);
   const [side,setSide]=React.useState<"front"|"back">("front"),[shown,setShown]=React.useState(false);
+  const [category, setCategory] = React.useState("All");
+  const [selected, setSelected] = React.useState(items[index].id);
+  const item = items.find(product => product.id === selected) ?? items[index];
+  const categories = Object.entries(productCategories ?? {}).flatMap(([name, ids]) => {
+    const products = ids.flatMap(id => items.filter(product => product.id === id));
+    return products.length ? [{ name, products }] : [];
+  });
+  const categoryProducts = categories.find(option => option.name === category)?.products;
   const angle=React.useRef({value:0,target:0,velocity:0,raf:0,last:0,dragging:false,startX:0,startAngle:0});
   const closing=React.useRef(false), exitAnimation=React.useRef<Animation|null>(null);
   // Parent callbacks refer to the current lifted item. Keep them current without
@@ -578,6 +587,10 @@ function Detail({uid,item,index,total,hanger,labels,reduced,source,onLift,onClos
     if(Math.abs(a.target-a.value)>180)a.target-=360*Math.sign(a.target-a.value);
     setSide(next);spin();
   },[spin]);
+  const selectProduct = (product: RailGarment) => {
+    setSelected(product.id);
+    turnTo("front");
+  };
   React.useLayoutEffect(()=>{
     const figure=figureRef.current,from=callbacks.current.source();closeRef.current?.focus({preventScroll:true});
     const overflow=document.body.style.overflow;document.body.style.overflow="hidden";
@@ -595,11 +608,11 @@ function Detail({uid,item,index,total,hanger,labels,reduced,source,onLift,onClos
   const dismiss=React.useCallback(()=>{
     if(closing.current)return;closing.current=true;setShown(false);
     const figure=figureRef.current,to=callbacks.current.source();
-    if(!figure||!to||reduced||to.width===0){callbacks.current.onClose();return;}
+    if(!figure||!to||reduced||to.width===0||item.id!==items[index].id){callbacks.current.onClose();return;}
     const from=figure.getBoundingClientRect(),scale=to.height/from.height,dx=to.left+to.width/2-(from.left+from.width/2),dy=to.top-from.top;
     const animation=figure.animate([{transform:"none"},{transform:`translate(${dx*.6}px, ${dy*.6-30}px) scale(${(scale+1)/2})`,offset:.55},{transform:`translate(${dx}px, ${dy}px) scale(${scale})`}],{duration:560,easing:"cubic-bezier(.45,0,.55,1)",fill:"forwards"});
     exitAnimation.current=animation;animation.onfinish=()=>callbacks.current.onClose();
-  },[reduced]);
+  },[reduced,item.id,items,index]);
   React.useEffect(()=>{
     const onKey=(event:KeyboardEvent)=>{
       const dialog=dialogRef.current;if(!dialog||dialog.contains(event.target as Node))return;
@@ -632,8 +645,18 @@ function Detail({uid,item,index,total,hanger,labels,reduced,source,onLift,onClos
     <div aria-hidden="true" className={`absolute inset-0 bg-background/90 backdrop-blur-xl transition-opacity duration-300 motion-reduce:transition-none ${shown?"opacity-100":"opacity-0"}`} onClick={dismiss}/>
     <button ref={closeRef} type="button" onClick={dismiss} className={`absolute right-5 top-5 z-10 inline-flex min-h-11 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium tracking-wide text-muted-foreground outline-none transition-[opacity,color] duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${shown?"opacity-100":"opacity-0"}`}>{labels.close}<X aria-hidden="true" className="size-3.5" strokeWidth={1.6}/></button>
     <div className="relative grid w-full max-w-5xl items-center gap-10 pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">{stage}<div className={`flex flex-col gap-4 text-center transition-[opacity,transform] delay-150 duration-500 motion-reduce:transition-none md:text-left ${shown?"translate-y-0 opacity-100":"translate-y-2 opacity-0"}`}>
-      <p className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">{String(index+1).padStart(2,"0")} / {String(total).padStart(2,"0")}</p>
-      <h3 id={titleId} className="text-2xl font-medium tracking-tight sm:text-3xl">{item.name}</h3>{item.description&&<p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>}
+      <p className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">{String(items.indexOf(item)+1).padStart(2,"0")} / {String(items.length).padStart(2,"0")}</p>
+      {categories.length>0&&<div role="group" aria-label="Product category" className="flex flex-wrap justify-center gap-2 md:justify-start">
+        {[{ name: "All", products: [items[index]] }, ...categories].map(option => <button key={option.name} type="button" aria-pressed={category===option.name} className="min-h-11 rounded-full border border-border px-4 text-sm focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background" onClick={() => {
+          if (category===option.name) return;
+          setCategory(option.name);
+          selectProduct(option.products[0]);
+        }}>{option.name}</button>)}
+      </div>}
+      <h3 id={titleId} aria-live="polite" className="text-2xl font-medium tracking-tight sm:text-3xl">{item.name}</h3>{item.description&&<p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>}
+      {categoryProducts&&categoryProducts.length>1&&<div role="group" aria-label={`${category} products`} className="flex flex-wrap justify-center gap-2 md:justify-start">
+        {categoryProducts.map(product => <button key={product.id} type="button" aria-pressed={item.id===product.id} onClick={() => selectProduct(product)} className="min-h-11 rounded-full border border-border px-3 text-xs focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground">{product.name}</button>)}
+      </div>}
       {!!item.details?.length&&<ul className="flex flex-wrap justify-center gap-2 md:justify-start">{item.details.map(detail=><li key={detail} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{detail}</li>)}</ul>}
       <div role="group" aria-label={`${labels.front} / ${labels.back}`} className="mt-2 inline-flex justify-center gap-6 md:justify-start">{(["front","back"] as const).map(face=><button key={face} type="button" aria-pressed={side===face} onClick={()=>turnTo(face)} className={`relative min-h-11 pb-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${side===face?"text-foreground":"text-muted-foreground hover:text-foreground"}`}>{face==="front"?labels.front:labels.back}<span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px origin-left bg-foreground transition-transform duration-300 motion-reduce:transition-none ${side===face?"scale-x-100":"scale-x-0"}`}/></button>)}</div>
     </div></div>

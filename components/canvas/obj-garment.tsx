@@ -53,12 +53,14 @@ function printTexture(seed:number,ink:string,back=false,glow=false,resolution=40
 
 function shoulderPrintRay(meshes: Mesh[]) {
   const direction = new Vector3(-1, 0, 0)
-  const ray = new Raycaster(new Vector3(3, .8, 0), direction)
+  // The fitted garment is 2.8 units tall. Keep the print on the upper
+  // shoulder, slightly below the shoulder cap.
+  const ray = new Raycaster(new Vector3(3, .72, 0), direction)
   const bounds = new Box3()
   for (const mesh of meshes) bounds.expandByObject(mesh)
   const shoulderDepth = bounds.max.z - bounds.min.z
-  const samples = Array.from({ length: 33 }, (_, index) => {
-    const depth = bounds.min.z + shoulderDepth * index / 32
+  const samples = Array.from({ length: 65 }, (_, index) => {
+    const depth = bounds.min.z + shoulderDepth * index / 64
     ray.ray.origin.z = depth
     return ray.intersectObjects(meshes, false)[0]
   }).filter(hit => hit !== undefined)
