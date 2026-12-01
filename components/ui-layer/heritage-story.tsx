@@ -42,7 +42,7 @@ export function HeritageStory({ asset, color, seed, onBack }: {
         </header>
 
         <section id="heritage-what-we-carry" className={styles.chapter} aria-labelledby="heritage-carry-title">
-          <h2 id="heritage-carry-title">What we carry</h2>
+          <h2 id="heritage-carry-title">What We Carry</h2>
           <p>Where we come from is part of who we are. So are the journeys we undertake, the connections we make and the legacy we choose to leave behind. There is room to take pride in our own heritage and celebrate the traditions of others.</p>
           <p>Through sacred geometry, numerology and purposeful design, we give clothing a deeper meaning. Every symbol carries significance and every collection tells a story. PRVLG HERITAGE is for everyone who takes pride in their roots, whatever their nationality, ethnicity or cultural background.</p>
           <p className={styles.callout}>Wear your identity. Wear your pride. Wear the legacy.</p>
@@ -50,7 +50,6 @@ export function HeritageStory({ asset, color, seed, onBack }: {
 
         {asset.id !== hoodie.id && <figure className={styles.figure}>
           <div className={styles.preview}><StoryMockup asset={asset} color={color} seed={seed} replay={0} active={false} /></div>
-          <figcaption>Your personalised collection mockup</figcaption>
         </figure>}
 
         <section className={`${styles.chapter} ${styles.tribe}`} aria-labelledby="heritage-tribe-title">
@@ -59,7 +58,7 @@ export function HeritageStory({ asset, color, seed, onBack }: {
           </div>
           <div>
             <p className={styles.label}>Find your tribe</p>
-            <h2 id="heritage-tribe-title">Our origins may differ.<br />Our journeys can align.</h2>
+            <h2 id="heritage-tribe-title">Our Origins May Differ.<br />Our Journeys Can Align.</h2>
             <p>Across generations, people have travelled, migrated and put down new roots, forming connections across borders and cultures. When you choose your place of origin and your current location, we translate the direction of your journey into a sacred geometric emblem.</p>
             <p>Somewhere in the world, someone you have never met may carry the very same emblem. Your languages, traditions and stories may differ, yet your journeys share a direction. That is what it means to find your tribe.</p>
             <p>Your emblem honours where you began, where you are today and the people whose paths align with yours. It carries a part of your identity into the future.</p>
@@ -68,8 +67,10 @@ export function HeritageStory({ asset, color, seed, onBack }: {
         </section>
 
         <footer className={styles.closing}>
-          <h2>Wear the legacy.</h2>
-          <p>Discover your emblem. Find your tribe.</p>
+          <div>
+            <h2>Wear the Legacy.</h2>
+            <p>Discover your emblem. Find your tribe.</p>
+          </div>
           <button type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to your mockup</button>
         </footer>
       </article>

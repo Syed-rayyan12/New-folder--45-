@@ -27,13 +27,14 @@ class ModelBoundary extends Component<{children:ReactNode;retry:()=>void},{faile
   render(){return this.state.failed?<div className="mockup-model-error" role="alert"><p>This 3D model could not load.</p><button type="button" onClick={this.props.retry}>Try again</button></div>:this.props.children}
 }
 
-function FitCamera({reset,bounds,onFit,view}:{reset:number;bounds:[number,number,number];onFit:(distance:number)=>void;view:'front'|'back'}) {
+function FitCamera({reset,bounds,onFit,view}:{reset:number;bounds:[number,number,number];onFit:(distance:number)=>void;view?:'front'|'back'}) {
   const {camera,size,invalidate}=useThree()
   useEffect(()=>{
     if(!(camera instanceof PerspectiveCamera))return
     const tangent=Math.tan(camera.fov*Math.PI/360)
     const aspect=Math.max(.2,size.width/Math.max(1,size.height))
-    const distance=Math.max(bounds[1]/(2*tangent),bounds[0]/(2*tangent*aspect))*1.08+bounds[2]/2
+    const framingPadding = view ? 1.01 : 1.08
+    const distance=Math.max(bounds[1]/(2*tangent),bounds[0]/(2*tangent*aspect))*framingPadding+bounds[2]/2
     camera.position.set(0,0,view==='back'?-distance:distance);camera.lookAt(0,0,0);camera.updateProjectionMatrix();onFit(distance);invalidate()
   },[camera,size.width,size.height,reset,bounds,onFit,invalidate,view])
   return null
@@ -61,7 +62,7 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,fixe
         <Suspense fallback={null}>
           <ObjGarment asset={asset} color={color} seed={seed} replay={replay} active={active} onBounds={modelReady}/>
         </Suspense>
-        <FitCamera reset={reset} bounds={bounds} onFit={setDistance} view={fixedView ?? 'front'}/>
+        <FitCamera reset={reset} bounds={bounds} onFit={setDistance} view={fixedView}/>
         {!fixedView && <BackDesignView distance={distance}/>}
         <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15} enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}/>
       </Canvas>

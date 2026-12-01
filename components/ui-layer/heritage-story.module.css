@@ -2,6 +2,7 @@
   --accent: var(--map-green, #67f163);
   --line: #ffffff26;
   --note-border: 4px solid var(--accent);
+  --heading-copy-gap: 8px;
   position: absolute;
   inset: 0;
   z-index: 16;
@@ -48,10 +49,10 @@
   place-items: center;
   background: radial-gradient(ellipse at center, #1c1c1c, #000 72%);
 }
-.hero h1, .story h2 { font-size: clamp(1.9rem, 4.5vw, 3.65rem); font-weight: 400; line-height: 1.03; letter-spacing: -.1em; }
-.hero h1 { margin-block: .27em .2em; }
+.hero h1, .story h2 { font-size: clamp(1.9rem, 4.5vw, 3.65rem); font-weight: 400; line-height: 1.03; letter-spacing: -.135em; }
+.hero h1 { margin-block: .27em var(--heading-copy-gap); }
 .hero h1:focus { outline: none; }
-.story h2 { margin: 0 0 .55em; }
+.story h2 { margin: 0 0 var(--heading-copy-gap); }
 .chapter .label { margin-bottom: 20px; }
 .intro, .chapter p:not(.label), .closing p { color: #c9c9c9; font-size: clamp(.86rem, 1.55vw, 1rem); line-height: 1.8; }
 .chapter {
@@ -60,7 +61,7 @@
   scroll-margin-top: 24px;
 }
 .chapter p + p { margin-top: 1.1em; }
-.story .tribe h2 { margin-bottom: .32em; font-size: clamp(1.55rem, 3.5vw, 2.85rem); }
+.story .tribe h2 { font-size: clamp(1.55rem, 3.5vw, 2.85rem); }
 .tribe .label { margin-bottom: 12px; }
 .tribe p + p { margin-top: .8em; }
 .chapter p.refrain, .chapter p.callout { width: fit-content; max-width: 100%; margin-top: 26px; padding: 4px 0 4px 16px; border-left: var(--note-border); color: #fff; }
@@ -75,8 +76,10 @@
 }
 .screen :is(button, a) svg { color: var(--accent); }
 .screen :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.hero a, .closing button { margin-top: 22px; padding-inline: 14px; border: 1px solid #ffffff52; }
-.hero a:hover, .closing button:hover { border-color: #fff; background: #ffffff0d; }
+.hero a { margin-top: 22px; padding-inline: 14px; border: 1px solid #ffffff52; }
+.hero a:hover { border-color: #fff; background: #ffffff0d; }
+.closing button { flex: none; justify-content: center; margin-left: auto; padding-inline: 14px; border: 1px solid var(--accent); }
+.closing button:hover { background: #ffffff0d; }
 .figure { margin: 0 0 clamp(36px, 7vw, 72px); }
 .preview {
   position: relative;
@@ -88,8 +91,7 @@
   background: radial-gradient(ellipse at center, #272727, #0b0b0b 75%);
 }
 .heroImage :global(.mockup-3d-viewer), .preview :global(.mockup-3d-viewer) { touch-action: pan-y; }
-.figure figcaption { margin-top: 12px; color: #bdbdbd; font-size: .72rem; }
-.closing { border-top: 1px solid var(--line); padding-block: clamp(42px, 8vw, 98px); }
+.closing { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 24px; border-top: 1px solid var(--line); padding-block: clamp(42px, 8vw, 98px); }
 @media (max-width: 720px) {
   .hero, .tribe { grid-template-columns: minmax(0, 1fr); }
   .hero h1, .story h2 { font-size: clamp(1.9rem, 6.4vw, 3.2rem); }
