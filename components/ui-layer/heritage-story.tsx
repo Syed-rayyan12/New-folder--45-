@@ -54,6 +54,9 @@ export function HeritageStory({ asset, color, seed, onBack }: {
         </figure>}
 
         <section className={`${styles.chapter} ${styles.tribe}`} aria-labelledby="heritage-tribe-title">
+          <div className={styles.heroImage} role="group" aria-label="Back of the hoodie">
+            <StoryMockup asset={hoodie} color={color} seed={seed} replay={0} active={false} fixedView="back" />
+          </div>
           <div>
             <p className={styles.label}>Find your tribe</p>
             <h2 id="heritage-tribe-title">Our origins may differ.<br />Our journeys can align.</h2>
@@ -61,9 +64,6 @@ export function HeritageStory({ asset, color, seed, onBack }: {
             <p>Somewhere in the world, someone you have never met may carry the very same emblem. Your languages, traditions and stories may differ, yet your journeys share a direction. That is what it means to find your tribe.</p>
             <p>Your emblem honours where you began, where you are today and the people whose paths align with yours. It carries a part of your identity into the future.</p>
             <p className={styles.refrain}>Many origins. Shared directions. One humanity.</p>
-          </div>
-          <div className={styles.heroImage} role="group" aria-label="Back of the hoodie">
-            <StoryMockup asset={hoodie} color={color} seed={seed} replay={0} active={false} fixedView="back" />
           </div>
         </section>
 
