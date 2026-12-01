@@ -37,7 +37,7 @@ export function HeritageStory({ asset, color, seed, onBack }: {
             <a href="#heritage-what-we-carry">Explore the story <ArrowDown size={16} aria-hidden="true" /></a>
           </div>
           <div className={styles.heroImage}>
-            <StoryMockup asset={hoodie} color={color} seed={seed} replay={0} active={false} />
+            <StoryMockup asset={hoodie} color={color} seed={seed} replay={0} active={false} fixedView="front" />
           </div>
         </header>
 
@@ -45,7 +45,7 @@ export function HeritageStory({ asset, color, seed, onBack }: {
           <h2 id="heritage-carry-title">What we carry</h2>
           <p>Where we come from is part of who we are. So are the journeys we undertake, the connections we make and the legacy we choose to leave behind. There is room to take pride in our own heritage and celebrate the traditions of others.</p>
           <p>Through sacred geometry, numerology and purposeful design, we give clothing a deeper meaning. Every symbol carries significance and every collection tells a story. PRVLG HERITAGE is for everyone who takes pride in their roots, whatever their nationality, ethnicity or cultural background.</p>
-          <p className={styles.refrain}>Wear your identity. Wear your pride. Wear the legacy.</p>
+          <p className={styles.callout}>Wear your identity. Wear your pride. Wear the legacy.</p>
         </section>
 
         {asset.id !== hoodie.id && <figure className={styles.figure}>
@@ -53,13 +53,18 @@ export function HeritageStory({ asset, color, seed, onBack }: {
           <figcaption>Your personalised collection mockup</figcaption>
         </figure>}
 
-        <section className={styles.chapter} aria-labelledby="heritage-tribe-title">
-          <p className={styles.label}>Find your tribe</p>
-          <h2 id="heritage-tribe-title">Our origins may differ.<br />Our journeys can align.</h2>
-          <p>Across generations, people have travelled, migrated and put down new roots, forming connections across borders and cultures. When you choose your place of origin and your current location, we translate the direction of your journey into a sacred geometric emblem.</p>
-          <p>Somewhere in the world, someone you have never met may carry the very same emblem. Your languages, traditions and stories may differ, yet your journeys share a direction. That is what it means to find your tribe.</p>
-          <p>Your emblem honours where you began, where you are today and the people whose paths align with yours. It carries a part of your identity into the future.</p>
-          <p className={styles.refrain}>Many origins. Shared directions. One humanity.</p>
+        <section className={`${styles.chapter} ${styles.tribe}`} aria-labelledby="heritage-tribe-title">
+          <div>
+            <p className={styles.label}>Find your tribe</p>
+            <h2 id="heritage-tribe-title">Our origins may differ.<br />Our journeys can align.</h2>
+            <p>Across generations, people have travelled, migrated and put down new roots, forming connections across borders and cultures. When you choose your place of origin and your current location, we translate the direction of your journey into a sacred geometric emblem.</p>
+            <p>Somewhere in the world, someone you have never met may carry the very same emblem. Your languages, traditions and stories may differ, yet your journeys share a direction. That is what it means to find your tribe.</p>
+            <p>Your emblem honours where you began, where you are today and the people whose paths align with yours. It carries a part of your identity into the future.</p>
+            <p className={styles.refrain}>Many origins. Shared directions. One humanity.</p>
+          </div>
+          <div className={styles.heroImage} role="group" aria-label="Back of the hoodie">
+            <StoryMockup asset={hoodie} color={color} seed={seed} replay={0} active={false} fixedView="back" />
+          </div>
         </section>
 
         <footer className={styles.closing}>
