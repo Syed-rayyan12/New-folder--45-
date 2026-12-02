@@ -9,7 +9,7 @@ export function MusicToggle({ enabled = false }: { enabled?: boolean }) {
   useEffect(() => {
     if (!enabled) return
     stopped.current = false
-    const track = new Audio('/images/bt.mpeg')
+    const track = new Audio('/images/new-prvlg-song.mp3')
     track.loop = true
     track.preload = 'auto'
     track.volume = .45
