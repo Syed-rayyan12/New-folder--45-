@@ -4,20 +4,21 @@ import dynamic from 'next/dynamic'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { MousePointer2 } from 'lucide-react'
+import { AnimatedCursor, type CursorMotion } from './animated-cursor'
 import styles from './cursor-picker.module.css'
 
 const Splash = dynamic(() => import('./neon-splash-cursor').then(module => module.NeonSplashCursor), { ssr: false })
 
 const presets = [
-  { name: 'Arrow', path: 'M6 4 L24 18 L16 19 L13 28 L6 4 Z', fill: true, hotspot: [6, 4] },
-  { name: 'Dot', path: 'M21 16 A5 5 0 1 1 11 16 A5 5 0 1 1 21 16 Z', fill: true },
-  { name: 'Ring', path: 'M24 16 A8 8 0 1 1 8 16 A8 8 0 1 1 24 16 Z' },
-  { name: 'Crosshair', path: 'M16 5 V12 M16 20 V27 M5 16 H12 M20 16 H27 M16 16 H16.1' },
-  { name: 'Diamond', path: 'M16 5 L27 16 L16 27 L5 16 Z M16 12 V20 M12 16 H20' },
+  { name: 'Orbit', path: 'M24 16 A8 8 0 1 1 8 16 A8 8 0 1 1 24 16 M26 16 H27 M11 7 H10 M11 25 H10' },
+  { name: 'Pulse', path: 'M20 16 A4 4 0 1 1 12 16 A4 4 0 1 1 20 16 M26 16 A10 10 0 1 1 6 16 A10 10 0 1 1 26 16' },
+  { name: 'Halo', path: 'M24 14 A8 8 0 1 1 8 14 A8 8 0 1 1 24 14 M25 19 A9 9 0 0 1 7 19' },
+  { name: 'Tracker', path: 'M16 5 V12 M16 20 V27 M5 16 H12 M20 16 H27 M16 16 H16.1' },
+  { name: 'Prism', path: 'M16 5 L27 16 L16 27 L5 16 Z M16 12 V20 M12 16 H20' },
   { name: 'Spark', path: 'M16 3 L19 12 L28 16 L19 19 L16 29 L13 19 L4 16 L13 12 Z', fill: true },
-  { name: 'Comet', path: 'M20 7 A6 6 0 1 0 25 11 M25 11 L12 26 M21 9 L7 20 M15 9 L5 15', hotspot: [20, 13] },
+  { name: 'Comet', path: 'M20 7 A6 6 0 1 0 25 11 M25 11 L12 26 M21 9 L7 20 M15 9 L5 15' },
   { name: 'Target', path: 'M6 12 V6 H12 M20 6 H26 V12 M26 20 V26 H20 M12 26 H6 V20 M16 13 V19 M13 16 H19' },
-  { name: 'Hand', path: 'M11 19 V6 C11 3 15 3 15 6 V15 C15 12 18 12 18 15 C18 13 21 13 21 16 C22 14 25 15 25 18 V22 C25 27 22 29 18 29 H16 C12 29 11 26 8 22 L6 19 C4 16 8 15 11 19 Z', fill: true, hotspot: [13, 4] },
+  { name: 'Ribbon', path: 'M4 12 C12 3 20 25 28 15 M4 18 C12 9 20 31 28 21' },
   { name: 'Splash', path: 'M17 6 C20 11 25 14 25 20 C25 25 21 28 16 28 C11 28 8 24 8 20 C8 16 13 11 17 6 Z M6 8 H6.1 M26 7 H26.1' },
 ] as const
 
@@ -51,33 +52,30 @@ export function CursorPicker({ enabled }: { enabled: boolean }) {
   const [active, setActive] = useState(0)
   const [images, setImages] = useState<string[]>([])
   const [hasPointer, setHasPointer] = useState(false)
+  const [allowsMotion, setAllowsMotion] = useState(false)
   const preset = presets[active]
 
   useEffect(() => {
     const media = window.matchMedia('(any-pointer: fine)')
-    const update = () => setHasPointer(media.matches)
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)')
+    const update = () => {
+      setHasPointer(media.matches)
+      setAllowsMotion(motion.matches)
+    }
     update()
     media.addEventListener('change', update)
+    motion.addEventListener('change', update)
     try {
       const saved = window.localStorage.getItem('prvlg-cursor')
       const index = presets.findIndex(option => option.name === saved)
       if (index >= 0) setActive(index)
     } catch {}
     setImages(cursorImages())
-    return () => media.removeEventListener('change', update)
-  }, [])
-
-  useEffect(() => {
-    if (!hasPointer || !images[active] || preset.name === 'Splash') return
-    const body = document.body
-    const hotspot = 'hotspot' in preset ? preset.hotspot : [16, 16]
-    body.style.setProperty('--prvlg-cursor', `url("${images[active]}") ${hotspot.join(' ')}, auto`)
-    body.setAttribute('data-prvlg-cursor', '')
     return () => {
-      body.removeAttribute('data-prvlg-cursor')
-      body.style.removeProperty('--prvlg-cursor')
+      media.removeEventListener('change', update)
+      motion.removeEventListener('change', update)
     }
-  }, [active, hasPointer, images, preset])
+  }, [])
 
   function choose(index: number) {
     setActive(index)
@@ -100,7 +98,7 @@ export function CursorPicker({ enabled }: { enabled: boolean }) {
   if (!hasPointer) return null
 
   return <>
-    {preset.name === 'Splash' && <Splash />}
+    {allowsMotion && (preset.name === 'Splash' ? <Splash /> : <AnimatedCursor motion={preset.name.toLowerCase() as CursorMotion} />)}
     {enabled && createPortal(<div className={styles.control}>
       <button type="button" className={styles.trigger} popoverTarget={id} aria-label="Choose cursor style" title="Choose cursor style">
         <MousePointer2 size={18} aria-hidden="true" />
@@ -125,7 +123,7 @@ export function CursorPicker({ enabled }: { enabled: boolean }) {
           </button>)}
         </div>
         <div role="tabpanel" id={`${id}-preview`} aria-labelledby={`${id}-tab-${active}`} className={styles.preview}>
-          Move the pointer here to preview
+          {allowsMotion ? 'Move or click to preview' : 'Cursor motion follows your system settings'}
         </div>
       </div>
     </div>, document.body)}

@@ -3,28 +3,20 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import SplashCursor from '@/components/ui/react-bits/SplashCursor'
+import { useCursorSurface } from './use-cursor-surface'
 
 const colors = ['#67F163']
 
 export function NeonSplashCursor() {
   const [enabled, setEnabled] = useState(false)
-  const [surface, setSurface] = useState<Element | null>(null)
+  const surface = useCursorSurface()
 
   useEffect(() => {
     const media = window.matchMedia('(any-pointer: fine) and (prefers-reduced-motion: no-preference)')
     const update = () => setEnabled(media.matches)
-    const updateSurface = () => {
-      const layers = Array.from(document.querySelectorAll('dialog:modal, :popover-open'))
-      setSurface(layers.at(-1) ?? document.body)
-    }
     update()
-    updateSurface()
     media.addEventListener('change', update)
-    document.addEventListener('toggle', updateSurface, true)
-    return () => {
-      media.removeEventListener('change', update)
-      document.removeEventListener('toggle', updateSurface, true)
-    }
+    return () => media.removeEventListener('change', update)
   }, [])
 
   if (!enabled || !surface) return null
