@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import type { ClientCoordinates } from './client-location'
 import type { ClientProfile,ClientLocationSource } from './client-profile'
-import type { LocationId } from './locations'
+import { getLocation, type LocationId } from './locations'
 import { wrapGarment, type WorldSection } from './garment-world'
 import { hashString } from './mark'
 import { SACRED_FAMILIES } from './sacred-emblem'
 import { GALAXY_BACKGROUNDS } from './galaxy-backgrounds'
 import type { MapView } from './geo'
 import { journeySelection, type JourneyStep } from './journey-flow'
+import { createVisitorId, saveJourneyMark, saveJourneyPlaces, saveWishlist } from './visitor-api'
 
 export type Stage = 'intro' | 'network' | 'q1' | 'q2' | 'reveal' | 'rail' | 'garment' | 'world'
 export type Lighting = 'day' | 'night'
@@ -33,7 +34,10 @@ type JourneyState = {
   profileOpen:boolean
   requestEmblem:()=>void
   closeProfile:()=>void
-  saveClientProfile:(profile:ClientProfile,locationSource?:ClientLocationSource)=>void
+  saveClientProfile:(profile:ClientProfile,locationSource?:ClientLocationSource,consent?:boolean)=>Promise<void>
+  journeyId: string | null
+  journeySaveError: string
+  retryJourneySave: () => void
   mockupId: string
   mockupColor: string
   backDesign: 'prvlg' | 'monogram'
@@ -88,9 +92,30 @@ export const useJourney = create<JourneyState>((set, get) => ({
   clientProfile:null,
   profileLocationSource:null,
   profileOpen:false,
+  journeyId: null,
+  journeySaveError: '',
+  retryJourneySave: () => {
+    const { journeyId, origin, destination, emblemReady, emblemSeed } = get()
+    if (!journeyId || !origin) return
+    const save = emblemReady
+      ? saveJourneyMark(journeyId, 'PRVLG-' + emblemSeed.toString(16).toUpperCase().padStart(8, '0'))
+      : saveJourneyPlaces(journeyId, origin, destination)
+    void save.then(
+      () => { if (get().journeyId === journeyId) set({ journeySaveError: '' }) },
+      () => { if (get().journeyId === journeyId) set({ journeySaveError: emblemReady ? 'Your emblem could not be saved.' : 'Your locations could not be saved.' }) },
+    )
+  },
   requestEmblem:()=>{const s=get();if(s.origin&&s.destination&&s.journeyStep==='connected')set({profileOpen:true})},
   closeProfile:()=>set({profileOpen:false}),
-  saveClientProfile:(clientProfile,profileLocationSource='manual')=>{set({clientProfile,profileLocationSource,profileOpen:false});get().setStage('reveal')},
+  saveClientProfile: async (clientProfile, profileLocationSource = 'manual', consent = false) => {
+    const { journeyId, origin, destination } = get()
+    if (!journeyId || !origin || !destination) throw new Error('Choose both locations first.')
+    await saveWishlist(journeyId, origin, destination, clientProfile, profileLocationSource, consent)
+    const current = get()
+    if (current.journeyId !== journeyId || current.origin !== origin || current.destination !== destination) return
+    set({ clientProfile, profileLocationSource, profileOpen: false, journeySaveError: '' })
+    current.setStage('reveal')
+  },
   mockupId: 'original-tshirt',
   mockupColor: '#171b19',
   backDesign: 'prvlg',
@@ -129,7 +154,11 @@ export const useJourney = create<JourneyState>((set, get) => ({
   setBackgroundStatus: (backgroundStatus) => set({ backgroundStatus }),
   garmentIndex: 0,
   worldSection: 'Collection',
-  completeEmblem: () => { if (get().stage === 'reveal') set({ emblemReady: true }) },
+  completeEmblem: () => {
+    if (get().stage !== 'reveal' || get().emblemReady) return
+    set({ emblemReady: true })
+    get().retryJourneySave()
+  },
   selectGarment: (index) => set({ garmentIndex: wrapGarment(index) }),
   setWorldSection: (worldSection) => set({ worldSection }),
   setReady: () => set({ ready: true }),
@@ -151,11 +180,24 @@ export const useJourney = create<JourneyState>((set, get) => ({
   selectLocation: (id) => {
     const s = get()
     if (s.stage === 'reveal' || s.stage === 'rail' || s.stage === 'garment' || s.stage === 'world') return
+    if (s.journeyStep === 'destination' && s.origin) {
+      const from = getLocation(s.origin)
+      const to = getLocation(id)
+      if (from.lat === to.lat && from.lng === to.lng) return
+    }
     const selection = journeySelection(s.journeyStep, id, s.origin)
-    if (selection) set({ ...selection, hovered: null })
+    if (selection) {
+      const newJourney = Boolean(s.clientProfile)
+      const journeyId = newJourney || !s.journeyId ? createVisitorId() : s.journeyId
+      set({
+        ...selection, hovered: null, journeyId, emblemReady: false, journeySaveError: '',
+        ...(newJourney ? { clientProfile: null, profileLocationSource: null } : {}),
+      })
+      get().retryJourneySave()
+    }
   },
   setHovered: (hovered) => set({ hovered }),
   setLighting: (lighting) => set({ lighting }),
   setEnvironment: (env) => set(env),
-  restart: () => set({ profileOpen:false, mapView: 'globe', editorOpen: false, journeyStep: 'origin', stage: 'q1', origin: null, destination: null, hovered: null, lighting: 'night', emblemReady: false, garmentIndex: 0, worldSection: 'Collection' }),
+  restart: () => set({ profileOpen:false, clientProfile: null, profileLocationSource: null, journeyId: null, journeySaveError: '', mapView: 'globe', editorOpen: false, journeyStep: 'origin', stage: 'q1', origin: null, destination: null, hovered: null, lighting: 'night', emblemReady: false, garmentIndex: 0, worldSection: 'Collection' }),
 }))

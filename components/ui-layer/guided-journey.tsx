@@ -22,6 +22,8 @@ function JourneyPrompt({ canReveal, onHide }: { canReveal: boolean; onHide: () =
   useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [])
   const choose = (id: LocationId) => {
     if (step === 'destination' && id === origin) { setError('Choose a different place to continue your journey.'); return }
+    const location = getLocation(id)
+    if (!first && from && from.lat === location.lat && from.lng === location.lng) { setError('Choose coordinates different from your first location.'); return }
     selectLocation(id)
   }
   const add = (event: FormEvent<HTMLFormElement>) => {

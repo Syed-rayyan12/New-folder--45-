@@ -20,6 +20,13 @@ const SceneCanvas = dynamic(() => import('./canvas/scene-canvas'), { ssr: false 
 const ClothingRailStage = dynamic(() => import('./ui-layer/clothing-rail-stage').then(module=>module.ClothingRailStage), { ssr: false })
 const openCollection = () => useJourney.getState().setStage('rail')
 
+function JourneySaveNotice() {
+  const error = useJourney(state => state.journeySaveError)
+  const retry = useJourney(state => state.retryJourneySave)
+  if (!error) return null
+  return <aside className="journey-save-notice" role="alert">{error} <button type="button" onClick={retry}>Retry</button></aside>
+}
+
 const portalMessages = [
   ['Your emblem is complete', 'Your journey now has a signature.'],
   ['Entering the portal', 'From your coordinates to the collection.'],
@@ -126,6 +133,7 @@ export function Experience() {
     {flat&&<div className="cosmic-canvas flat-scene" inert={!introComplete}><section className="flat-map-viewport" aria-label="Flat world map"><FlatWorldMap/></section></div>}
     {!inWorld&&!transferring&&!onRail&&<div className="space-vignette"/>}
     <ClientDialogs enabled={introComplete && !expanded}/>
+    <JourneySaveNotice/>
     <MusicToggle enabled={logoDocked}/>
     <div className={`experience-content${introComplete ? ' is-entered' : ''}${inWorld || transferring ? ' is-garment-world' : ''}`} inert={!introComplete || expanded} aria-hidden={!introComplete || expanded}>
       {!revealed && <>

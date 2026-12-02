@@ -2,9 +2,8 @@
 
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { AdditiveBlending, Box3, CanvasTexture, Color, DoubleSide, Euler, FileLoader, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, Raycaster, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
-import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js'
+import { AdditiveBlending, Box3, CanvasTexture, Color, DoubleSide, Euler, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, Raycaster, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js'
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo'
 import { buildSacredEmblem } from '@/lib/sacred-emblem'
@@ -93,10 +92,9 @@ function surfacePrint(meshes:Mesh[],back=false,monogram=false,chest=false) {
   return new DecalGeometry(hit.object as Mesh,hit.point,rotation,new Vector3(width,height,chest||back?.18:.3))
 }
 
-/** The supplied OBJ geometry, normalized without changing the source asset. */
+/** The supplied garment geometry, normalized for the mockup studio. */
 export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:MockupAsset;color:string;seed:number;replay:number;active:boolean;onBounds?:(size:[number,number,number])=>void}) {
-  const source=useLoader(OBJLoader,asset.modelSrc!)
-  const materialText=useLoader(FileLoader,asset.materialSrc!)
+  const { scene: source }=useLoader(GLTFLoader,asset.modelSrc!)
   const reduced=useJourney(s=>s.reducedMotion)
   const monogramColor=useJourney(s=>s.monogramColor)
   const backDesign=useJourney(s=>s.backDesign)
@@ -118,11 +116,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const elapsed=useRef(0)
   const clip=useMemo(()=>new Plane(new Vector3(0,1,0),3),[])
   const prepared=useMemo(()=>{
-    // The supplied MTLs reference absent texture files. Parse their metadata without
-    // requesting nonexistent images, then use a matte physical fabric material.
-    const metadata=new MTLLoader().parse(String(materialText),'').materialsInfo
-    const first=Object.values(metadata)[0] as {ns?:number}|undefined
-    const material=new MeshStandardMaterial({color:color==='original'?'#171b19':color,roughness:first?.ns?Math.max(.65,Math.sqrt(2/(Number(first.ns)+2))):.9,metalness:0,side:DoubleSide,clippingPlanes:[clip]})
+    const material=new MeshStandardMaterial({color:color==='original'?'#171b19':color,roughness:.9,metalness:0,side:DoubleSide,clippingPlanes:[clip]})
     const group=source.clone(true)
     const bounds=new Box3().setFromObject(group),center=bounds.getCenter(new Vector3()),size=bounds.getSize(new Vector3())
     // Sample the upper torso below the collar or hood to find the shoulder midpoint.
@@ -147,13 +141,13 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
     group.scale.setScalar(scale);group.position.copy(center).multiplyScalar(-scale)
     const meshes:Mesh[]=[]
     group.traverse(object=>{
-      if(object instanceof Mesh){object.geometry=object.geometry.clone();object.material=material;object.castShadow=true;object.receiveShadow=true;meshes.push(object)}
+      if(object instanceof Mesh){object.material=material;object.castShadow=true;object.receiveShadow=true;meshes.push(object)}
     })
     group.updateMatrixWorld(true)
     const fittedSize = size.multiplyScalar(scale)
     fittedSize.x += 2 * Math.abs(shoulderOffset)
-    return {group,meshes,material,size:fittedSize,shoulderOffset,front:surfacePrint(meshes),back:surfacePrint(meshes,true),backMonogram:surfacePrint(meshes,true,true),chest:surfacePrint(meshes,false,false,true),chestMonogram:surfacePrint(meshes,false,true,true)}
-  },[source,materialText,clip])
+    return {group,material,size:fittedSize,shoulderOffset,front:surfacePrint(meshes),back:surfacePrint(meshes,true),backMonogram:surfacePrint(meshes,true,true),chest:surfacePrint(meshes,false,false,true),chestMonogram:surfacePrint(meshes,false,true,true)}
+  },[source,clip])
   const shade=color==='original'?'#171b19':color
   const ink=backDesign==='monogram'?brandMonogramColor:backDesignColor
   const front=useMemo(()=>printTexture(seed,'#ffffff',false,false,printResolution,anisotropy),[seed,printResolution,anisotropy])
@@ -187,7 +181,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   useEffect(()=>()=>back.dispose(),[back])
   useEffect(()=>{invalidate();return()=>chest.dispose()},[chest,invalidate])
   useEffect(()=>{invalidate()},[back,invalidate])
-  useEffect(()=>()=>{prepared.meshes.forEach(mesh=>mesh.geometry.dispose());prepared.material.dispose();prepared.front?.dispose();prepared.back?.dispose();prepared.backMonogram?.dispose();prepared.chest?.dispose();prepared.chestMonogram?.dispose()},[prepared])
+  useEffect(()=>()=>{prepared.material.dispose();prepared.front?.dispose();prepared.back?.dispose();prepared.backMonogram?.dispose();prepared.chest?.dispose();prepared.chestMonogram?.dispose()},[prepared])
   return <group position-x={prepared.shoulderOffset}>
     <primitive object={prepared.group} dispose={null}/>
     {prepared.front&&<>

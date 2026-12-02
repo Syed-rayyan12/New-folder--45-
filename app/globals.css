@@ -433,3 +433,9 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
 
 .mockup-placement-caption{font-size:10px;line-height:1.6;color:#a9beac;margin:0 0 12px}
 @media(max-width:360px){.mockup-studio .mockup-color-target button{font-size:10px;padding-inline:3px}}
+.journey-save-notice{position:fixed;right:12px;top:12px;z-index:80;max-width:calc(100vw - 24px);background:#262a27;color:#fff;padding:12px;border:1px solid #a5b1a8;border-radius:7px}
+.journey-save-notice button{color:#a9f7a9;text-decoration:underline}
+
+.garment-preview { position: absolute; inset: 0; }
+.garment-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.garment-preview:has([data-model-state="ready"]) > .garment-poster { visibility: hidden; }
