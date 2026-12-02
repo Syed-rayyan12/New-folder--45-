@@ -20,7 +20,7 @@ export function GarmentPoster({ asset, view = 'front', lazy = false, dimmed = fa
     fetchPriority={lazy ? undefined : 'high'}
     decoding="async"
     draggable={false}
-    style={dimmed ? { filter: 'grayscale(1) brightness(.48)' } : undefined}
+    style={dimmed ? { filter: 'grayscale(1) brightness(.34)' } : undefined}
   />
 }
 

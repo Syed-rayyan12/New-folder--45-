@@ -1,7 +1,7 @@
 'use client'
 
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, Box3, CanvasTexture, Color, DoubleSide, Euler, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, Raycaster, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js'
@@ -158,7 +158,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const backGeometry=backDesign==='monogram'?prepared.backMonogram:prepared.back
   const chestGeometry=backDesign==='prvlg'?prepared.chestMonogram:prepared.chest
   useEffect(()=>{onBounds?.([prepared.size.x,prepared.size.y,prepared.size.z])},[prepared,onBounds])
-  useEffect(()=>{prepared.material.color.set(shade);invalidate()},[shade,prepared,invalidate])
+  useLayoutEffect(()=>{prepared.material.color.set(shade);invalidate()},[shade,prepared,invalidate])
   useEffect(()=>{
     const shouldReplay=active&&!reduced&&previousReplay.current!==replay
     previousReplay.current=replay

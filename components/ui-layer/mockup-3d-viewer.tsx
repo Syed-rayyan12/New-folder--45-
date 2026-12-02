@@ -101,11 +101,12 @@ function HoverCamera({ host, distance, view }: {
 }
 
 function FirstModelFrame({ onReady }: { onReady: () => void }) {
-  const painted = useRef(false)
-  useFrame(() => {
-    if (painted.current) return
-    painted.current = true
-    queueMicrotask(onReady)
+  const frames = useRef(0)
+  useFrame(({ invalidate }) => {
+    if (frames.current >= 2) return
+    frames.current++
+    if (frames.current === 1) invalidate()
+    else queueMicrotask(onReady)
   })
   return null
 }
