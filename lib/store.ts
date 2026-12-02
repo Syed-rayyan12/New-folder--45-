@@ -8,7 +8,7 @@ import { SACRED_FAMILIES } from './sacred-emblem'
 import { GALAXY_BACKGROUNDS } from './galaxy-backgrounds'
 import type { MapView } from './geo'
 import { journeySelection, type JourneyStep } from './journey-flow'
-import { createVisitorId, saveJourneyMark, saveJourneyPlaces, saveWishlist } from './visitor-api'
+import { createVisitorId, saveJourneyMark, saveJourneyPlaces, saveWishlist, visitorApiEnabled } from './visitor-api'
 
 export type Stage = 'intro' | 'network' | 'q1' | 'q2' | 'reveal' | 'rail' | 'garment' | 'world'
 export type Lighting = 'day' | 'night'
@@ -95,6 +95,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
   journeyId: null,
   journeySaveError: '',
   retryJourneySave: () => {
+    if (!visitorApiEnabled) return
     const { journeyId, origin, destination, emblemReady, emblemSeed } = get()
     if (!journeyId || !origin) return
     const save = emblemReady
@@ -105,7 +106,12 @@ export const useJourney = create<JourneyState>((set, get) => ({
       () => { if (get().journeyId === journeyId) set({ journeySaveError: emblemReady ? 'Your emblem could not be saved.' : 'Your locations could not be saved.' }) },
     )
   },
-  requestEmblem:()=>{const s=get();if(s.origin&&s.destination&&s.journeyStep==='connected')set({profileOpen:true})},
+  requestEmblem: () => {
+    const state = get()
+    if (!state.origin || !state.destination || state.journeyStep !== 'connected') return
+    if (visitorApiEnabled) set({ profileOpen: true })
+    else state.setStage('reveal')
+  },
   closeProfile:()=>set({profileOpen:false}),
   saveClientProfile: async (clientProfile, profileLocationSource = 'manual', consent = false) => {
     const { journeyId, origin, destination } = get()
@@ -164,7 +170,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
   setReady: () => set({ ready: true }),
   setStage: (stage) => {
     if (stage === 'reveal' && get().journeyStep !== 'connected') return
-    if (stage === 'reveal' && !get().clientProfile) {get().requestEmblem();return}
+    if (stage === 'reveal' && visitorApiEnabled && !get().clientProfile) {get().requestEmblem();return}
     if ((stage === 'reveal' || stage === 'rail' || stage === 'garment' || stage === 'world') && (!get().origin || !get().destination)) return
     const current = get()
     const creating = stage === 'reveal' && current.stage !== 'reveal'
