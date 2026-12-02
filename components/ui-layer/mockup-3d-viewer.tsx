@@ -32,25 +32,50 @@ function HoverCamera({ host, distance, view }: {
   useEffect(() => {
     const element = host.current
     if (!element) return
+    let rest = { yaw: 0, pitch: 0 }
+    let drag: { id: number; x: number; y: number; yaw: number; pitch: number } | null = null
+    const start = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ...angle.current }
+      element.setPointerCapture(event.pointerId)
+    }
     const move = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      if (event.pointerType !== 'mouse') return
       const { left, top, width, height } = element.getBoundingClientRect()
       if (!width || !height) return
-      target.current = {
-        yaw: (2 * (event.clientX - left) / width - 1) * .8,
-        pitch: (1 - 2 * (event.clientY - top) / height) * .28,
+      if (drag?.id === event.pointerId) {
+        target.current = {
+          yaw: drag.yaw - (event.clientX - drag.x) / width * Math.PI * 2,
+          pitch: MathUtils.clamp(drag.pitch + (event.clientY - drag.y) / height * Math.PI, -1.4, 1.4),
+        }
+      } else {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        target.current = {
+          yaw: rest.yaw + (2 * (event.clientX - left) / width - 1) * .65,
+          pitch: MathUtils.clamp(rest.pitch + (1 - 2 * (event.clientY - top) / height) * .28, -1.4, 1.4),
+        }
       }
       invalidate()
     }
+    const end = (event: PointerEvent) => {
+      if (drag?.id !== event.pointerId) return
+      drag = null
+      rest = target.current
+    }
     const reset = () => {
-      target.current = { yaw: 0, pitch: 0 }
+      if (drag) return
+      target.current = rest
       invalidate()
     }
+    element.addEventListener('pointerdown', start)
     element.addEventListener('pointermove', move, { passive: true })
     element.addEventListener('pointerleave', reset)
+    element.addEventListener('lostpointercapture', end)
     return () => {
+      element.removeEventListener('pointerdown', start)
       element.removeEventListener('pointermove', move)
       element.removeEventListener('pointerleave', reset)
+      element.removeEventListener('lostpointercapture', end)
     }
   }, [host, invalidate])
 
@@ -71,6 +96,16 @@ function HoverCamera({ host, distance, view }: {
     )
     camera.lookAt(0, 0, 0)
     if (moving) invalidate()
+  })
+  return null
+}
+
+function FirstModelFrame({ onReady }: { onReady: () => void }) {
+  const painted = useRef(false)
+  useFrame(() => {
+    if (painted.current) return
+    painted.current = true
+    queueMicrotask(onReady)
   })
   return null
 }
@@ -98,7 +133,7 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
   const [attempt,setAttempt]=useState(0),[reset,setReset]=useState(0),[distance,setDistance]=useState(6)
   const [bounds,setBounds]=useState<[number,number,number]>([2.8,2.8,1.2])
   const [loaded,setLoaded]=useState(false)
-  const modelReady=useCallback((size:[number,number,number])=>{setBounds(size);setLoaded(true)},[])
+  const modelReady=useCallback(()=>setLoaded(true),[])
   useEffect(()=>{
     useLoader.preload(TextureLoader,'/images/monogram-globe.png')
     const node=host.current;if(!node||hoverView)return
@@ -113,13 +148,14 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
     useLoader.clear(TextureLoader,'/images/monogram-globe.png')
     setAttempt(value=>value+1)
   }
-  return <div ref={host} className="mockup-3d-viewer" role="group" aria-label={active ? `${asset.name}. Drag to rotate, scroll or pinch to zoom, double-click to reset.` : asset.name} data-model-src={asset.modelSrc} data-model-state={loaded?'ready':'loading'} aria-busy={!loaded} onKeyDown={event=>{if(active)event.stopPropagation()}} onPointerDown={event=>{if(active)event.stopPropagation()}} onDoubleClick={event=>{if(active){event.stopPropagation();setReset(value=>value+1)}}}>
+  return <div ref={host} className="mockup-3d-viewer" role="group" aria-label={hoverView ? `${asset.name}. Move the mouse or drag to rotate.` : `${asset.name}. Drag to rotate, scroll or pinch to zoom, double-click to reset.`} data-model-src={asset.modelSrc} data-model-state={loaded?'ready':'loading'} aria-busy={!loaded} onKeyDown={event=>{if(active)event.stopPropagation()}} onPointerDown={event=>{if(active)event.stopPropagation()}} onDoubleClick={event=>{if(active){event.stopPropagation();setReset(value=>value+1)}}}>
     <ModelBoundary key={`${asset.id}-${attempt}`} retry={retry}>
       <Canvas frameloop="demand" dpr={[1,1.5]} resize={{offsetSize:true}} camera={{position:[0,0,6],fov:35}} gl={{alpha:true,antialias:true}} onCreated={({gl})=>{gl.localClippingEnabled=true;gl.setClearColor(0x000000,0)}}>
-        <ambientLight intensity={.7}/><hemisphereLight args={['#e3efe0','#273328',1.5]}/>
+        <ambientLight intensity={.7}/><hemisphereLight args={['#eeeeee','#303030',1.5]}/>
         <directionalLight position={[3,4,5]} intensity={2.4}/><directionalLight position={[-4,2,1]} intensity={1.1}/><directionalLight position={[1,3,-4]} intensity={2}/>
         <Suspense fallback={null}>
-          <ObjGarment asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={modelReady}/>
+          <ObjGarment asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={setBounds}/>
+          <FirstModelFrame onReady={modelReady}/>
         </Suspense>
         <FitCamera reset={reset} bounds={bounds} onFit={setDistance}/>
         {hoverView ? <HoverCamera host={host} distance={distance} view={hoverView}/> : <>
@@ -127,7 +163,6 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
           <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15} enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}/>
         </>}
       </Canvas>
-      {!loaded && <span className="mockup-model-loading" role="status">Loading 3D garment...</span>}
     </ModelBoundary>
   </div>
 }

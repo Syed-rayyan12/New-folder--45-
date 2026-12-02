@@ -1,30 +1,36 @@
 ﻿'use client'
 
-import dynamic from 'next/dynamic'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft } from 'lucide-react'
 import { DEFAULT_MOCKUPS, type MockupAsset } from '@/lib/mockups'
-import { GarmentPoster } from './garment-preview'
+import { GarmentPreview } from './garment-preview'
 import styles from './heritage-story.module.css'
 
 const hoodie = DEFAULT_MOCKUPS.find(asset => asset.id === 'original-hoodie')!
-const StoryModel = dynamic(() => import('./mockup-3d-viewer'), { ssr: false })
-
 function StoryGarment({ asset, seed, view = 'front', large = false }: {
   asset: MockupAsset
   seed: number
   view?: 'front' | 'back'
   large?: boolean
 }) {
-  const [showModel, setShowModel] = useState(false)
-  function loadOnHover(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setShowModel(true)
-  }
+  const frame = useRef<HTMLDivElement>(null)
+  const lazy = large || view === 'back'
+  const [showModel, setShowModel] = useState(!lazy)
+  useEffect(() => {
+    const element = frame.current
+    if (!lazy || !element) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setShowModel(true)
+      observer.disconnect()
+    }, { rootMargin: '200px' })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [lazy])
 
-  return <div className={large ? styles.preview : styles.heroImage} onPointerEnter={loadOnHover}>
+  return <div ref={frame} className={large ? styles.preview : styles.heroImage}>
     <div className={styles.garmentImage}>
-      <GarmentPoster asset={asset} view={view} lazy={large || view === 'back'} dimmed />
-      {showModel && asset.modelSrc && <StoryModel asset={asset} seed={seed} color="#171b19" replay={0} active={false} hoverView={view} />}
+      <GarmentPreview asset={asset} seed={seed} color="#171b19" replay={0} active={false} hoverView={view} showModel={showModel} lazy={lazy} />
     </div>
   </div>
 }

@@ -111,9 +111,10 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   },[monogramColor])
   const invalidate=useThree(s=>s.invalidate)
   const gl=useThree(s=>s.gl)
-  const printResolution=Math.min(2048,gl.capabilities.maxTextureSize)
+  const printResolution=Math.min(1024,gl.capabilities.maxTextureSize)
   const anisotropy=gl.capabilities.getMaxAnisotropy()
-  const elapsed=useRef(0)
+  const elapsed=useRef(1.25)
+  const previousReplay=useRef(replay)
   const clip=useMemo(()=>new Plane(new Vector3(0,1,0),3),[])
   const prepared=useMemo(()=>{
     const material=new MeshStandardMaterial({color:'#090909',roughness:.9,metalness:0,side:DoubleSide,clippingPlanes:[clip]})
@@ -151,14 +152,20 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const shade=color==='original'||color==='#171b19'?'#090909':color
   const ink=backDesign==='monogram'?brandMonogramColor:backDesignColor
   const front=useMemo(()=>printTexture(seed,'#ffffff',false,false,printResolution,anisotropy),[seed,printResolution,anisotropy])
-  const glow=useMemo(()=>printTexture(seed,'#ffffff',false,true,Math.min(2048,printResolution),anisotropy),[seed,printResolution,anisotropy])
-  const back=useMemo(()=>printTexture(seed,ink,true,false,Math.min(2048,printResolution),anisotropy,backDesign==='monogram'?monogramArtwork.image:undefined),[seed,ink,printResolution,anisotropy,backDesign,monogramArtwork])
-  const chest=useMemo(()=>printTexture(seed,backDesign==='prvlg'?brandMonogramColor:backDesignColor,true,false,Math.min(2048,printResolution),anisotropy,backDesign==='prvlg'?monogramArtwork.image:undefined),[seed,backDesign,brandMonogramColor,backDesignColor,printResolution,anisotropy,monogramArtwork])
+  const glow=useMemo(()=>printTexture(seed,'#ffffff',false,true,printResolution,anisotropy),[seed,printResolution,anisotropy])
+  const back=useMemo(()=>printTexture(seed,ink,true,false,printResolution,anisotropy,backDesign==='monogram'?monogramArtwork.image:undefined),[seed,ink,printResolution,anisotropy,backDesign,monogramArtwork])
+  const chest=useMemo(()=>printTexture(seed,backDesign==='prvlg'?brandMonogramColor:backDesignColor,true,false,printResolution,anisotropy,backDesign==='prvlg'?monogramArtwork.image:undefined),[seed,backDesign,brandMonogramColor,backDesignColor,printResolution,anisotropy,monogramArtwork])
   const backGeometry=backDesign==='monogram'?prepared.backMonogram:prepared.back
   const chestGeometry=backDesign==='prvlg'?prepared.chestMonogram:prepared.chest
   useEffect(()=>{onBounds?.([prepared.size.x,prepared.size.y,prepared.size.z])},[prepared,onBounds])
   useEffect(()=>{prepared.material.color.set(shade);invalidate()},[shade,prepared,invalidate])
-  useEffect(()=>{elapsed.current=0;clip.constant=reduced||!active?3:-1.5;invalidate()},[asset.id,replay,active,reduced,clip,invalidate])
+  useEffect(()=>{
+    const shouldReplay=active&&!reduced&&previousReplay.current!==replay
+    previousReplay.current=replay
+    elapsed.current=shouldReplay?0:1.25
+    clip.constant=shouldReplay?-1.5:3
+    invalidate()
+  },[replay,active,reduced,clip,invalidate])
   useFrame((_,delta)=>{
     if(active&&!reduced){
       pulseTime.current+=Math.min(delta,.1)

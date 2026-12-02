@@ -53,10 +53,10 @@
 .garmentImage {
   position: absolute;
   inset: 5%;
-  cursor: default;
+  cursor: grab;
 }
+.garmentImage:active { cursor: grabbing; }
 .garmentImage :global(.mockup-3d-viewer) { touch-action: pan-y; }
-.garmentImage:has([data-model-state="ready"]) > :global(.garment-poster) { visibility: hidden; }
 .hero h1, .story h2 { font-size: clamp(1.9rem, 4.5vw, 3.65rem); font-weight: 400; line-height: 1.03; letter-spacing: -.135em; }
 .hero h1 { margin-block: .27em var(--heading-copy-gap); }
 .hero h1:focus { outline: none; }
