@@ -151,7 +151,7 @@ export function Experience() {
       {stage === 'reveal' && emblemReady && <EmblemPortal onComplete={openCollection} />}
       {(inWorld || transferring) && <GarmentWorld />}
       {onRail && <ClothingRailStage />}
-      {!ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
+      {!revealed && !ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
       {webgl === false && <p className="webgl-notice">3D preview is unavailable on this device. You can still choose your journey coordinates.</p>}
     </div>
   </main>

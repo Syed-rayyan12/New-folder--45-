@@ -2,9 +2,8 @@
 
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { AdditiveBlending, Box3, CanvasTexture, Color, DoubleSide, Euler, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, Raycaster, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Plane, SRGBColorSpace, TextureLoader, Vector3, type Object3D } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js'
 import { BRAND_LOGO_PATHS } from '@/lib/brand-logo'
 import { buildSacredEmblem } from '@/lib/sacred-emblem'
 import { GLOBE_COLOR } from '@/lib/palette'
@@ -50,46 +49,10 @@ function printTexture(seed:number,ink:string,back=false,glow=false,resolution=40
   return texture
 }
 
-function shoulderPrintRay(meshes: Mesh[]) {
-  const direction = new Vector3(-1, 0, 0)
-  // The fitted garment is 2.8 units tall. Keep the print on the upper
-  // shoulder, slightly below the shoulder cap.
-  const ray = new Raycaster(new Vector3(3, .72, 0), direction)
-  const bounds = new Box3()
-  for (const mesh of meshes) bounds.expandByObject(mesh)
-  const shoulderDepth = bounds.max.z - bounds.min.z
-  const samples = Array.from({ length: 65 }, (_, index) => {
-    const depth = bounds.min.z + shoulderDepth * index / 64
-    ray.ray.origin.z = depth
-    return ray.intersectObjects(meshes, false)[0]
-  }).filter(hit => hit !== undefined)
-
-  // Use the outer sleeve profile to exclude the torso behind the shoulder.
-  const outerEdge = Math.max(...samples.map(hit => hit.point.x))
-  const shoulder = samples.filter(hit => hit.point.x >= outerEdge - .12)
-  const front = shoulder[0]
-  const back = shoulder.at(-1)
-  ray.ray.origin.z = front && back ? (front.point.z + back.point.z) / 2 : .08
-  return ray
-}
-
-function surfacePrint(meshes:Mesh[],back=false,monogram=false,chest=false) {
-  // Positive X is the wearer's left.
-  const ray=back
-    ?new Raycaster(new Vector3(0,.38,-3),new Vector3(0,0,1))
-    :chest?new Raycaster(new Vector3(.28,.42,3),new Vector3(0,0,-1))
-    :shoulderPrintRay(meshes)
-  const hit=ray.intersectObjects(meshes,false)[0]
-  if(!hit?.face)return null
-  const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
-  // Preserve the garment's vertical direction, including on the back where a
-  // shortest-arc quaternion can introduce an arbitrary roll into the artwork.
-  const right=new Vector3().crossVectors(new Vector3(0,1,0),normal).normalize()
-  const up=new Vector3().crossVectors(normal,right).normalize()
-  const rotation=new Euler().setFromRotationMatrix(new Matrix4().makeBasis(right,up,normal))
-  const width=back?(monogram?.65:1):chest?(monogram?.28:.38):.32
-  const height=back?(monogram?.65*1166/1046:.588):chest?(monogram?.28*1166/1046:.38*194/330):.32
-  return new DecalGeometry(hit.object as Mesh,hit.point,rotation,new Vector3(width,height,chest||back?.18:.3))
+function bakedPrint(studio: Object3D, name: string) {
+  const mesh = studio.getObjectByName(name)
+  if (!(mesh instanceof Mesh)) throw new Error('Missing baked garment print: ' + name)
+  return mesh.geometry
 }
 
 /** The supplied garment geometry, normalized for the mockup studio. */
@@ -116,39 +79,28 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const elapsed=useRef(1.25)
   const previousReplay=useRef(replay)
   const clip=useMemo(()=>new Plane(new Vector3(0,1,0),3),[])
-  const prepared=useMemo(()=>{
-    const material=new MeshStandardMaterial({color:'#090909',roughness:.9,metalness:0,side:DoubleSide,clippingPlanes:[clip]})
-    const group=source.clone(true)
-    const bounds=new Box3().setFromObject(group),center=bounds.getCenter(new Vector3()),size=bounds.getSize(new Vector3())
-    // Sample the upper torso below the collar or hood to find the shoulder midpoint.
-    const shoulderBottom = bounds.min.y + size.y * .72
-    const shoulderTop = bounds.min.y + size.y * .85
-    let leftShoulder = Infinity
-    let rightShoulder = -Infinity
-    const vertex = new Vector3()
+  const prepared = useMemo(() => {
+    const studio = source.getObjectByName('PRVLG_Studio')
+    const body = studio?.getObjectByName('PRVLG_Body')
+    const { size, shoulderOffset } = studio?.userData ?? {}
+    if (!studio || !body || !Array.isArray(size) || size.length !== 3 ||
+        !size.every(Number.isFinite) || !Number.isFinite(shoulderOffset)) {
+      throw new Error('Garment model is missing its studio geometry.')
+    }
+    const front = bakedPrint(studio, 'front')
+    const back = bakedPrint(studio, 'back')
+    const backMonogram = bakedPrint(studio, 'backMonogram')
+    const chest = bakedPrint(studio, 'chest')
+    const chestMonogram = bakedPrint(studio, 'chestMonogram')
+    const material = new MeshStandardMaterial({
+      color: '#090909', roughness: .9, metalness: 0, side: DoubleSide, clippingPlanes: [clip],
+    })
+    const group = body.clone(true)
     group.traverse(object => {
-      if (!(object instanceof Mesh)) return
-      const positions = object.geometry.getAttribute('position')
-      for (let index = 0; index < positions.count; index++) {
-        vertex.fromBufferAttribute(positions, index).applyMatrix4(object.matrixWorld)
-        if (vertex.y < shoulderBottom || vertex.y > shoulderTop) continue
-        leftShoulder = Math.min(leftShoulder, vertex.x)
-        rightShoulder = Math.max(rightShoulder, vertex.x)
-      }
+      if (object instanceof Mesh) object.material = material
     })
-    const scale=2.8/size.y
-    const shoulderMidpoint = leftShoulder <= rightShoulder ? (leftShoulder + rightShoulder) / 2 : center.x
-    const shoulderOffset = (center.x - shoulderMidpoint) * scale
-    group.scale.setScalar(scale);group.position.copy(center).multiplyScalar(-scale)
-    const meshes:Mesh[]=[]
-    group.traverse(object=>{
-      if(object instanceof Mesh){object.material=material;object.castShadow=true;object.receiveShadow=true;meshes.push(object)}
-    })
-    group.updateMatrixWorld(true)
-    const fittedSize = size.multiplyScalar(scale)
-    fittedSize.x += 2 * Math.abs(shoulderOffset)
-    return {group,material,size:fittedSize,shoulderOffset,front:surfacePrint(meshes),back:surfacePrint(meshes,true),backMonogram:surfacePrint(meshes,true,true),chest:surfacePrint(meshes,false,false,true),chestMonogram:surfacePrint(meshes,false,true,true)}
-  },[source,clip])
+    return { group, material, size: size as [number, number, number], shoulderOffset, front, back, backMonogram, chest, chestMonogram }
+  }, [source, clip])
   const shade=color==='original'||color==='#171b19'?'#090909':color
   const ink=backDesign==='monogram'?brandMonogramColor:backDesignColor
   const front=useMemo(()=>printTexture(seed,'#ffffff',false,false,printResolution,anisotropy),[seed,printResolution,anisotropy])
@@ -157,7 +109,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const chest=useMemo(()=>printTexture(seed,backDesign==='prvlg'?brandMonogramColor:backDesignColor,true,false,printResolution,anisotropy,backDesign==='prvlg'?monogramArtwork.image:undefined),[seed,backDesign,brandMonogramColor,backDesignColor,printResolution,anisotropy,monogramArtwork])
   const backGeometry=backDesign==='monogram'?prepared.backMonogram:prepared.back
   const chestGeometry=backDesign==='prvlg'?prepared.chestMonogram:prepared.chest
-  useEffect(()=>{onBounds?.([prepared.size.x,prepared.size.y,prepared.size.z])},[prepared,onBounds])
+  useLayoutEffect(()=>{onBounds?.(prepared.size)},[prepared,onBounds])
   useLayoutEffect(()=>{prepared.material.color.set(shade);invalidate()},[shade,prepared,invalidate])
   useEffect(()=>{
     const shouldReplay=active&&!reduced&&previousReplay.current!==replay
@@ -188,7 +140,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   useEffect(()=>()=>back.dispose(),[back])
   useEffect(()=>{invalidate();return()=>chest.dispose()},[chest,invalidate])
   useEffect(()=>{invalidate()},[back,invalidate])
-  useEffect(()=>()=>{prepared.material.dispose();prepared.front?.dispose();prepared.back?.dispose();prepared.backMonogram?.dispose();prepared.chest?.dispose();prepared.chestMonogram?.dispose()},[prepared])
+  useEffect(()=>()=>{prepared.material.dispose()},[prepared])
   return <group position-x={prepared.shoulderOffset}>
     <primitive object={prepared.group} dispose={null}/>
     {prepared.front&&<>

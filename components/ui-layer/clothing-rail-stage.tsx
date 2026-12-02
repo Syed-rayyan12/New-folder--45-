@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import ClothingRailHero from "@/components/ui/product-rail-gallery";
 import { RAIL_DEMO_ITEMS } from "@/components/ui/demo";
+import { DEFAULT_MOCKUPS } from "@/lib/mockups";
 import { useJourney } from "@/lib/store";
 import { GlobeReturn } from "./globe-return";
+import { preloadGarmentPreview } from "./garment-preview";
 
 const productCategories = {
   "T-shirts": ["bone-tee", "cc-graphic", "oversized-ochre"],
@@ -24,10 +26,24 @@ const productCategories = {
 export function ClothingRailStage() {
   const setStage=useJourney(s=>s.setStage);
   const reduced=useJourney(s=>s.reducedMotion);
+  const selectedId=useJourney(s=>s.mockupId);
+  const asset=DEFAULT_MOCKUPS.find(item=>item.id===selectedId)??DEFAULT_MOCKUPS[0];
   const host=useRef<HTMLDivElement>(null);
   const [leaving,setLeaving]=useState(false);
-  const finish=useCallback(()=>setLeaving(true),[]);
+  const finish=useCallback(()=>{
+    preloadGarmentPreview(asset);
+    setLeaving(true);
+  },[asset]);
   useEffect(()=>{host.current?.focus({preventScroll:true})},[]);
+  useEffect(()=>{
+    const preload=()=>preloadGarmentPreview(asset);
+    if (typeof window.requestIdleCallback === "function") {
+      const idle=window.requestIdleCallback(preload,{timeout:750});
+      return()=>window.cancelIdleCallback(idle);
+    }
+    const timer=window.setTimeout(preload,250);
+    return()=>window.clearTimeout(timer);
+  },[asset]);
   useEffect(()=>{
     if(!leaving)return;
     const timer=window.setTimeout(()=>setStage('world'),reduced?0:450);

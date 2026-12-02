@@ -9,6 +9,11 @@ import { ObjGarment } from '../canvas/obj-garment'
 import type { MockupAsset } from '@/lib/mockups'
 import { useJourney } from '@/lib/store'
 
+export function preloadMockupModel(src: string) {
+  useLoader.preload(GLTFLoader, src)
+  useLoader.preload(TextureLoader, '/images/monogram-globe.png')
+}
+
 function BackDesignView({distance}:{distance:number}) {
   const design=useJourney(s=>s.backDesign)
   const previous=useRef(design)

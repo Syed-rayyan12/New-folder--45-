@@ -12,9 +12,9 @@ export type MockupAsset = {
 }
 
 export const DEFAULT_MOCKUPS: MockupAsset[] = [
-  { id:'original-tshirt', name:'Your T-Shirt', src:'/images/t-shirt-obj/t-shirt.webp', modelSrc:'/images/t-shirt-obj/t-shirt.glb', tintGain:2 },
-  { id:'original-hoodie', name:'Your Hoodie', src:'/images/hoodie-obj/hoodie.webp', backSrc:'/images/hoodie-obj/hoodie-back.webp', modelSrc:'/images/hoodie-obj/hoodie.glb', frontPrint:{left:50,top:52,width:12}, tintGain:2 },
-  { id:'original-long-sleeve', name:'Your Sweater', src:'/images/sweater-obj/sweater.webp', modelSrc:'/images/sweater-obj/sweater.glb', tintGain:2 },
+  { id:'original-tshirt', name:'Your T-Shirt', src:'/images/t-shirt-obj/t-shirt.webp', modelSrc:'/images/t-shirt-obj/t-shirt.glb?v=2', tintGain:2 },
+  { id:'original-hoodie', name:'Your Hoodie', src:'/images/hoodie-obj/hoodie.webp', backSrc:'/images/hoodie-obj/hoodie-back.webp', modelSrc:'/images/hoodie-obj/hoodie.glb?v=2', frontPrint:{left:50,top:52,width:12}, tintGain:2 },
+  { id:'original-long-sleeve', name:'Your Sweater', src:'/images/sweater-obj/sweater.webp', modelSrc:'/images/sweater-obj/sweater.glb?v=2', tintGain:2 },
 ]
 
 export const GARMENT_COLORS = [
