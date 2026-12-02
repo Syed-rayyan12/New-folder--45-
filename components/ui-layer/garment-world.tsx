@@ -58,7 +58,7 @@ export function GarmentWorld() {
   },[storyOpen])
   const asset=assets.find(item=>item.id===selected)||assets[0]
   if(!origin||!destination)return null
-  if(storyOpen)return <HeritageStory asset={asset} onBack={()=>{
+  if(storyOpen)return <HeritageStory asset={asset} seed={emblemSeed} onBack={()=>{
     returningFromStory.current=true
     setStoryOpen(false)
   }}/>

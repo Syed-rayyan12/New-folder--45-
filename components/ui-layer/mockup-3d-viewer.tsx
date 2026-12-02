@@ -1,9 +1,9 @@
 'use client'
 
-import { Canvas, useLoader, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { PerspectiveCamera, TextureLoader } from 'three'
+import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { MathUtils, PerspectiveCamera, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { ObjGarment } from '../canvas/obj-garment'
 import type { MockupAsset } from '@/lib/mockups'
@@ -18,6 +18,60 @@ function BackDesignView({distance}:{distance:number}) {
     previous.current=design
     camera.position.set(0,0,-distance);camera.lookAt(0,0,0);invalidate()
   },[design,camera,distance,invalidate])
+  return null
+}
+
+function HoverCamera({ host, distance, view }: {
+  host: RefObject<HTMLDivElement | null>
+  distance: number
+  view: 'front' | 'back'
+}) {
+  const { invalidate } = useThree()
+  const target = useRef({ yaw: 0, pitch: 0 })
+  const angle = useRef({ yaw: 0, pitch: 0 })
+  useEffect(() => {
+    const element = host.current
+    if (!element) return
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const { left, top, width, height } = element.getBoundingClientRect()
+      if (!width || !height) return
+      target.current = {
+        yaw: (2 * (event.clientX - left) / width - 1) * .8,
+        pitch: (1 - 2 * (event.clientY - top) / height) * .28,
+      }
+      invalidate()
+    }
+    const reset = () => {
+      target.current = { yaw: 0, pitch: 0 }
+      invalidate()
+    }
+    element.addEventListener('pointermove', move, { passive: true })
+    element.addEventListener('pointerleave', reset)
+    return () => {
+      element.removeEventListener('pointermove', move)
+      element.removeEventListener('pointerleave', reset)
+    }
+  }, [host, invalidate])
+
+  useFrame(({ camera }, delta) => {
+    const t = Math.min(delta, .05)
+    const next = target.current
+    const current = angle.current
+    current.yaw = MathUtils.damp(current.yaw, next.yaw, 13, t)
+    current.pitch = MathUtils.damp(current.pitch, next.pitch, 13, t)
+    const moving = Math.abs(current.yaw - next.yaw) + Math.abs(current.pitch - next.pitch) > .001
+    if (!moving) angle.current = { ...next }
+    const { yaw, pitch } = angle.current
+    const facing = yaw + (view === 'back' ? Math.PI : 0)
+    camera.position.set(
+      distance * Math.sin(facing) * Math.cos(pitch),
+      distance * Math.sin(pitch),
+      distance * Math.cos(facing) * Math.cos(pitch),
+    )
+    camera.lookAt(0, 0, 0)
+    if (moving) invalidate()
+  })
   return null
 }
 
@@ -39,7 +93,7 @@ function FitCamera({reset,bounds,onFit}:{reset:number;bounds:[number,number,numb
   return null
 }
 
-export default function Mockup3DViewer({asset,color,seed,replay,active=true}:{asset:MockupAsset;color:string;seed:number;replay:number;active?:boolean}) {
+export default function Mockup3DViewer({asset,color,seed,replay,active=true,hoverView}:{asset:MockupAsset;color:string;seed:number;replay:number;active?:boolean;hoverView?:'front'|'back'}) {
   const host=useRef<HTMLDivElement>(null)
   const [attempt,setAttempt]=useState(0),[reset,setReset]=useState(0),[distance,setDistance]=useState(6)
   const [bounds,setBounds]=useState<[number,number,number]>([2.8,2.8,1.2])
@@ -47,12 +101,12 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true}:{as
   const modelReady=useCallback((size:[number,number,number])=>{setBounds(size);setLoaded(true)},[])
   useEffect(()=>{
     useLoader.preload(TextureLoader,'/images/monogram-globe.png')
-    const node=host.current;if(!node)return
+    const node=host.current;if(!node||hoverView)return
     // OrbitControls owns wheel/pinch zoom; don't also zoom the CSS carousel.
     const stop=(event:WheelEvent)=>event.stopPropagation()
     node.addEventListener('wheel',stop,{passive:true})
     return()=>node.removeEventListener('wheel',stop)
-  },[])
+  },[hoverView])
   const retry=()=>{
     setLoaded(false)
     useLoader.clear(GLTFLoader,asset.modelSrc!)
@@ -65,11 +119,13 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true}:{as
         <ambientLight intensity={.7}/><hemisphereLight args={['#e3efe0','#273328',1.5]}/>
         <directionalLight position={[3,4,5]} intensity={2.4}/><directionalLight position={[-4,2,1]} intensity={1.1}/><directionalLight position={[1,3,-4]} intensity={2}/>
         <Suspense fallback={null}>
-          <ObjGarment asset={asset} color={color} seed={seed} replay={replay} active={active} onBounds={modelReady}/>
+          <ObjGarment asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={modelReady}/>
         </Suspense>
         <FitCamera reset={reset} bounds={bounds} onFit={setDistance}/>
-        <BackDesignView distance={distance}/>
-        <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15} enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}/>
+        {hoverView ? <HoverCamera host={host} distance={distance} view={hoverView}/> : <>
+          <BackDesignView distance={distance}/>
+          <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15} enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}/>
+        </>}
       </Canvas>
       {!loaded && <span className="mockup-model-loading" role="status">Loading 3D garment...</span>}
     </ModelBoundary>

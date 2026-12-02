@@ -53,16 +53,10 @@
 .garmentImage {
   position: absolute;
   inset: 5%;
-  transform: perspective(660px) rotateX(var(--garment-rotate-x, 0deg)) rotateY(var(--garment-rotate-y, 0deg));
-  transition: transform 350ms ease-out;
-  pointer-events: none;
+  cursor: default;
 }
-@media (any-hover: hover) and (prefers-reduced-motion: no-preference) {
-  :is(.heroImage, .preview):hover .garmentImage { transition-duration: 110ms; }
-}
-@media (prefers-reduced-motion: reduce), (any-hover: none) {
-  .garmentImage { transform: none; transition: none; }
-}
+.garmentImage :global(.mockup-3d-viewer) { touch-action: pan-y; }
+.garmentImage:has([data-model-state="ready"]) > :global(.garment-poster) { visibility: hidden; }
 .hero h1, .story h2 { font-size: clamp(1.9rem, 4.5vw, 3.65rem); font-weight: 400; line-height: 1.03; letter-spacing: -.135em; }
 .hero h1 { margin-block: .27em var(--heading-copy-gap); }
 .hero h1:focus { outline: none; }

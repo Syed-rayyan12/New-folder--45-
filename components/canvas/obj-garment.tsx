@@ -116,7 +116,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const elapsed=useRef(0)
   const clip=useMemo(()=>new Plane(new Vector3(0,1,0),3),[])
   const prepared=useMemo(()=>{
-    const material=new MeshStandardMaterial({color:color==='original'?'#171b19':color,roughness:.9,metalness:0,side:DoubleSide,clippingPlanes:[clip]})
+    const material=new MeshStandardMaterial({color:'#090909',roughness:.9,metalness:0,side:DoubleSide,clippingPlanes:[clip]})
     const group=source.clone(true)
     const bounds=new Box3().setFromObject(group),center=bounds.getCenter(new Vector3()),size=bounds.getSize(new Vector3())
     // Sample the upper torso below the collar or hood to find the shoulder midpoint.
@@ -148,7 +148,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
     fittedSize.x += 2 * Math.abs(shoulderOffset)
     return {group,material,size:fittedSize,shoulderOffset,front:surfacePrint(meshes),back:surfacePrint(meshes,true),backMonogram:surfacePrint(meshes,true,true),chest:surfacePrint(meshes,false,false,true),chestMonogram:surfacePrint(meshes,false,true,true)}
   },[source,clip])
-  const shade=color==='original'?'#171b19':color
+  const shade=color==='original'||color==='#171b19'?'#090909':color
   const ink=backDesign==='monogram'?brandMonogramColor:backDesignColor
   const front=useMemo(()=>printTexture(seed,'#ffffff',false,false,printResolution,anisotropy),[seed,printResolution,anisotropy])
   const glow=useMemo(()=>printTexture(seed,'#ffffff',false,true,Math.min(2048,printResolution),anisotropy),[seed,printResolution,anisotropy])

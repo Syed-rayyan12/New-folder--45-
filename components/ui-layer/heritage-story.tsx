@@ -1,42 +1,37 @@
 ﻿'use client'
 
-import { useEffect, useRef, type PointerEvent } from 'react'
+import dynamic from 'next/dynamic'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowDown, ArrowLeft } from 'lucide-react'
 import { DEFAULT_MOCKUPS, type MockupAsset } from '@/lib/mockups'
-import { NeonSplashCursor } from './neon-splash-cursor'
 import { GarmentPoster } from './garment-preview'
 import styles from './heritage-story.module.css'
 
 const hoodie = DEFAULT_MOCKUPS.find(asset => asset.id === 'original-hoodie')!
+const StoryModel = dynamic(() => import('./mockup-3d-viewer'), { ssr: false })
 
-function tiltGarment(event: PointerEvent<HTMLDivElement>) {
-  if (event.pointerType !== 'mouse') return
-  const frame = event.currentTarget
-  const bounds = frame.getBoundingClientRect()
-  if (!bounds.width || !bounds.height) return
-  const x = (event.clientX - bounds.left) / bounds.width - .5
-  const y = (event.clientY - bounds.top) / bounds.height - .5
-  frame.style.setProperty('--garment-rotate-x', `${y * -32}deg`)
-  frame.style.setProperty('--garment-rotate-y', `${x * 36}deg`)
-}
-
-function StoryGarment({ asset, view = 'front', large = false }: {
+function StoryGarment({ asset, seed, view = 'front', large = false }: {
   asset: MockupAsset
+  seed: number
   view?: 'front' | 'back'
   large?: boolean
 }) {
-  return <div className={large ? styles.preview : styles.heroImage} onPointerMove={tiltGarment} onPointerLeave={event => {
-    event.currentTarget.style.removeProperty('--garment-rotate-x')
-    event.currentTarget.style.removeProperty('--garment-rotate-y')
-  }}>
+  const [showModel, setShowModel] = useState(false)
+  function loadOnHover(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setShowModel(true)
+  }
+
+  return <div className={large ? styles.preview : styles.heroImage} onPointerEnter={loadOnHover}>
     <div className={styles.garmentImage}>
-      <GarmentPoster asset={asset} view={view} lazy={large || view === 'back'} />
+      <GarmentPoster asset={asset} view={view} lazy={large || view === 'back'} dimmed />
+      {showModel && asset.modelSrc && <StoryModel asset={asset} seed={seed} color="#171b19" replay={0} active={false} hoverView={view} />}
     </div>
   </div>
 }
 
-export function HeritageStory({ asset, onBack }: {
+export function HeritageStory({ asset, seed, onBack }: {
   asset: MockupAsset
+  seed: number
   onBack: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -44,7 +39,6 @@ export function HeritageStory({ asset, onBack }: {
 
   return (
     <section className={styles.screen} aria-labelledby="heritage-story-title">
-      <NeonSplashCursor />
       <nav className={styles.nav} aria-label="Story navigation">
         <button type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to your mockup</button>
         <span>PRVLG HERITAGE</span>
@@ -58,7 +52,7 @@ export function HeritageStory({ asset, onBack }: {
             <p className={styles.intro}>PRVLG HERITAGE is a UK-based premium streetwear brand born where countless cultures, traditions and histories coexist. That diversity inspires us to take pride in our roots and recognise what connects us.</p>
             <a href="#heritage-what-we-carry">Explore the story <ArrowDown size={16} aria-hidden="true" /></a>
           </div>
-          <StoryGarment asset={hoodie} />
+          <StoryGarment asset={hoodie} seed={seed} />
         </header>
 
         <section id="heritage-what-we-carry" className={styles.chapter} aria-labelledby="heritage-carry-title">
@@ -69,11 +63,11 @@ export function HeritageStory({ asset, onBack }: {
         </section>
 
         {asset.id !== hoodie.id && <figure className={styles.figure}>
-          <StoryGarment asset={asset} large />
+          <StoryGarment asset={asset} seed={seed} large />
         </figure>}
 
         <section className={`${styles.chapter} ${styles.tribe}`} aria-labelledby="heritage-tribe-title">
-          <StoryGarment asset={hoodie} view="back" />
+          <StoryGarment asset={hoodie} seed={seed} view="back" />
           <div>
             <p className={styles.label}>Find your tribe</p>
             <h2 id="heritage-tribe-title">Our Origins May Differ.<br />Our Journeys Can Align.</h2>
