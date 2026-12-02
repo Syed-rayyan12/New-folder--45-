@@ -22,6 +22,23 @@ const nextConfig = {
       { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
     ] }]
   },
+  async rewrites() {
+    const backendUrl = process.env.VISITOR_API_URL?.trim()
+    if (!backendUrl) return []
+
+    const backend = new URL(backendUrl)
+    if (backend.protocol !== 'https:' || backend.username || backend.password ||
+        backend.pathname !== '/' || backend.search || backend.hash) {
+      throw new Error('VISITOR_API_URL must be the HTTPS origin of this site’s backend.')
+    }
+
+    return {
+      fallback: ['visits', 'journeys'].map(resource => ({
+        source: `/api/${resource}/:path*`,
+        destination: `${backend.origin}/api/${resource}/:path*`,
+      })),
+    }
+  },
 }
 
 export default nextConfig
