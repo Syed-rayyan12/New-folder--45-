@@ -6,7 +6,6 @@ import ClothingRailHero from "@/components/ui/product-rail-gallery";
 import { RAIL_DEMO_ITEMS } from "@/components/ui/demo";
 import { useJourney } from "@/lib/store";
 import { GlobeReturn } from "./globe-return";
-import { NeonSplashCursor } from "./neon-splash-cursor";
 
 const productCategories = {
   "T-shirts": ["bone-tee", "cc-graphic", "oversized-ochre"],
@@ -35,7 +34,6 @@ export function ClothingRailStage() {
     return()=>window.clearTimeout(timer);
   },[leaving,reduced,setStage]);
   return <div ref={host} className={`clothing-rail-screen${leaving?' is-leaving':''}`} tabIndex={-1} aria-label="Explore the clothing rail" aria-busy={leaving} inert={leaving}>
-    <NeonSplashCursor />
     <GlobeReturn />
     <ClothingRailHero
       items={RAIL_DEMO_ITEMS}

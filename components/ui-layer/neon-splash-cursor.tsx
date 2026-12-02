@@ -8,16 +8,26 @@ const colors = ['#67F163']
 
 export function NeonSplashCursor() {
   const [enabled, setEnabled] = useState(false)
+  const [surface, setSurface] = useState<Element | null>(null)
 
   useEffect(() => {
     const media = window.matchMedia('(any-pointer: fine) and (prefers-reduced-motion: no-preference)')
     const update = () => setEnabled(media.matches)
+    const updateSurface = () => {
+      const layers = Array.from(document.querySelectorAll('dialog:modal, :popover-open'))
+      setSurface(layers.at(-1) ?? document.body)
+    }
     update()
+    updateSurface()
     media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
+    document.addEventListener('toggle', updateSurface, true)
+    return () => {
+      media.removeEventListener('change', update)
+      document.removeEventListener('toggle', updateSurface, true)
+    }
   }, [])
 
-  if (!enabled) return null
+  if (!enabled || !surface) return null
 
   return createPortal(
     <SplashCursor
@@ -30,6 +40,6 @@ export function NeonSplashCursor() {
       intro={false}
       zIndex={101}
     />,
-    document.body,
+    surface,
   )
 }

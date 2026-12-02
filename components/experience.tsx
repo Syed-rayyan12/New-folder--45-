@@ -11,6 +11,7 @@ import { getCompletedLogoCanvas } from './ui-layer/particle-logo'
 import ClientDialogs from './ui-layer/client-dialogs'
 import { isLocalApiHost } from '@/lib/local-api'
 import { MusicToggle } from './ui-layer/music-toggle'
+import { CursorPicker } from './ui-layer/cursor-picker'
 import { GuidedJourney } from './ui-layer/guided-journey'
 import { GarmentWorld } from './ui-layer/garment-world'
 import { GalaxyPicker } from './ui-layer/galaxy-picker'
@@ -136,6 +137,7 @@ export function Experience() {
     <ClientDialogs enabled={introComplete && !expanded && isLocalApiHost()}/>
     <JourneySaveNotice/>
     <MusicToggle enabled={logoDocked}/>
+    <CursorPicker enabled={introComplete}/>
     <div className={`experience-content${introComplete ? ' is-entered' : ''}${inWorld || transferring ? ' is-garment-world' : ''}`} inert={!introComplete || expanded} aria-hidden={!introComplete || expanded}>
       {!revealed && <>
 

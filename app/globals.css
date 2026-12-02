@@ -437,6 +437,7 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
 .journey-save-notice button{color:#a9f7a9;text-decoration:underline}
 
 .garment-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+body[data-prvlg-cursor], body[data-prvlg-cursor] :where(*:not(input, textarea, [contenteditable="true"])) { cursor: var(--prvlg-cursor) !important; }
 .garment-preview { position: absolute; inset: 0; }
 .garment-preview > .garment-poster { z-index: 1; }
 .garment-preview [data-model-state="loading"] canvas { visibility: hidden; }
