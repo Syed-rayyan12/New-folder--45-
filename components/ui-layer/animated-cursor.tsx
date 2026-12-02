@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useCursorSurface } from './use-cursor-surface'
 
-export type CursorMotion = 'orbit' | 'pulse' | 'halo' | 'tracker' | 'prism' | 'spark' | 'comet' | 'target' | 'ribbon'
+export type CursorMotion = 'orbit' | 'pulse' | 'halo' | 'tracker' | 'prism' | 'spark' | 'comet' | 'target' | 'ribbon' | 'constellation'
 
 type Point = { x: number; y: number; time: number }
 const green = '#67f163'
@@ -147,6 +147,24 @@ export function paintCursor(
         }
       }
       break
+    case 'constellation': {
+      let previous = cursor
+      for (let i = trail.length - 1; i >= 0; i -= 4) {
+        const star = trail[i]
+        const progress = (now - star.time) / trailLife
+        const strength = 1 - progress
+        const offset = Math.sin(star.time * .04) * (5 + progress * 13)
+        const sx = star.x + offset, sy = star.y - offset
+        context.globalAlpha = strength * .55
+        context.beginPath()
+        context.moveTo(previous.x, previous.y)
+        context.lineTo(sx, sy)
+        context.stroke()
+        circle(context, sx, sy, 1 + strength * 1.8, strength * .95, true)
+        previous = { x: sx, y: sy, time: star.time }
+      }
+      break
+    }
   }
 
   if (click) {

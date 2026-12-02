@@ -51,6 +51,7 @@
   font-size: 9px;
 }
 .tabs button:hover, .tabs [aria-selected="true"] { border-color: #67f163; }
+.tabs button:last-child { grid-column: span 2; }
 .tabs [aria-selected="true"] { background: #182d19; color: #a6ffa3; }
 .trigger:focus-visible, .tabs button:focus-visible { outline: 2px solid #67f163; outline-offset: 2px; }
 .preview {

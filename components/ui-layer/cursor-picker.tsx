@@ -20,6 +20,7 @@ const presets = [
   { name: 'Target', path: 'M6 12 V6 H12 M20 6 H26 V12 M26 20 V26 H20 M12 26 H6 V20 M16 13 V19 M13 16 H19' },
   { name: 'Ribbon', path: 'M4 12 C12 3 20 25 28 15 M4 18 C12 9 20 31 28 21' },
   { name: 'Splash', path: 'M17 6 C20 11 25 14 25 20 C25 25 21 28 16 28 C11 28 8 24 8 20 C8 16 13 11 17 6 Z M6 8 H6.1 M26 7 H26.1' },
+  { name: 'Constellation', path: 'M6 21 L12 10 L20 17 L26 8 M5 21 H7 M11 10 H13 M19 17 H21 M25 8 H27' },
 ] as const
 
 function cursorImages() {
