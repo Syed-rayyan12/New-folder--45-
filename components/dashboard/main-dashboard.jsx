@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { isLocalApiHost } from '@/lib/local-api'
 import { ChevronDown, Search, X } from 'lucide-react'
 import { DashboardData, DashboardSearch, useDashboard } from './dashboard-data'
 import styles from './main-dashboard.module.css'
@@ -36,6 +37,10 @@ function DashboardContent({ children, activePage = 'Overview' }) {
   }
 
   async function signOut() {
+    if (!isLocalApiHost()) {
+      setSignOutError('Dashboard sign-out is available on localhost.')
+      return
+    }
     setSigningOut(true)
     setSignOutError('')
     try {

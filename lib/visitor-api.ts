@@ -1,8 +1,7 @@
 import { getLocation, type LocationId } from './locations'
 import type { ClientCoordinates } from './client-location'
 import type { ClientLocationSource, ClientProfile } from './client-profile'
-
-export const visitorApiEnabled = process.env.NEXT_PUBLIC_VISITOR_API_ENABLED !== 'false'
+import { isLocalApiHost } from './local-api'
 
 let visit: { id: string; source: string; device: string; campaign: string | null; landing: string } | undefined
 let visitSaved: Promise<unknown> | undefined
@@ -35,6 +34,7 @@ export function createVisitorId() {
 }
 
 export async function openVisit() {
+  if (!isLocalApiHost()) return
   if (!visit) {
     const url = new URL(window.location.href)
     const agent = navigator.userAgent
@@ -59,6 +59,7 @@ export async function openVisit() {
 }
 
 function enqueue<T>(write: () => Promise<T>) {
+  if (!isLocalApiHost()) return Promise.resolve()
   const result = tail.then(write)
   tail = result.catch(() => undefined)
   return result

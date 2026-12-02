@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { isLocalApiHost } from '@/lib/local-api'
 
 const Context = createContext(null)
 export const useDashboard = () => useContext(Context)
@@ -19,6 +20,7 @@ const endpoints = {
 }
 
 export async function dashboardRequest(path, options) {
+  if (!isLocalApiHost()) throw new Error('Dashboard data is available on localhost.')
   const response = await fetch('/api/dashboard/' + path, { cache: 'no-store', ...options })
   if (response.ok) return response.json()
   const data = await response.json().catch(() => null)

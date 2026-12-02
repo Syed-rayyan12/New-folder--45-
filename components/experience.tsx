@@ -9,7 +9,7 @@ import { useEnvironment } from '@/lib/use-environment'
 import { BrandIntro } from './ui-layer/brand-intro'
 import { getCompletedLogoCanvas } from './ui-layer/particle-logo'
 import ClientDialogs from './ui-layer/client-dialogs'
-import { visitorApiEnabled } from '@/lib/visitor-api'
+import { isLocalApiHost } from '@/lib/local-api'
 import { MusicToggle } from './ui-layer/music-toggle'
 import { GuidedJourney } from './ui-layer/guided-journey'
 import { GarmentWorld } from './ui-layer/garment-world'
@@ -133,7 +133,7 @@ export function Experience() {
     </div>
     {flat&&<div className="cosmic-canvas flat-scene" inert={!introComplete}><section className="flat-map-viewport" aria-label="Flat world map"><FlatWorldMap/></section></div>}
     {!inWorld&&!transferring&&!onRail&&<div className="space-vignette"/>}
-    {visitorApiEnabled && <ClientDialogs enabled={introComplete && !expanded}/>}
+    <ClientDialogs enabled={introComplete && !expanded && isLocalApiHost()}/>
     <JourneySaveNotice/>
     <MusicToggle enabled={logoDocked}/>
     <div className={`experience-content${introComplete ? ' is-entered' : ''}${inWorld || transferring ? ' is-garment-world' : ''}`} inert={!introComplete || expanded} aria-hidden={!introComplete || expanded}>

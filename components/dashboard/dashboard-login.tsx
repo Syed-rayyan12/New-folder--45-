@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import { isLocalApiHost } from '@/lib/local-api'
 
 export function DashboardLogin({ destination }: { destination: string }) {
   const [pending, setPending] = useState(false)
@@ -9,6 +10,10 @@ export function DashboardLogin({ destination }: { destination: string }) {
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
+    if (!isLocalApiHost()) {
+      setError('Dashboard sign-in is available on localhost.')
+      return
+    }
 
     const fields = new FormData(event.currentTarget)
     setError('')
