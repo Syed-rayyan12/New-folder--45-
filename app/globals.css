@@ -438,10 +438,14 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
 
 .garment-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .garment-preview { position: absolute; inset: 0; }
-.garment-preview > .garment-poster { z-index: 1; }
-.garment-preview [data-model-state="loading"] canvas { visibility: hidden; }
-.garment-preview:has([data-model-state="ready"]) > .garment-poster { visibility: hidden; }
+.garment-preview [data-model-state]:not([data-model-state="ready"]) canvas { opacity: 0; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .garment-preview { animation: garment-preview-reveal 220ms ease-out both; }
-  @keyframes garment-preview-reveal { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+  .garment-preview [data-model-state="ready"] canvas {
+    animation: garment-model-reveal 550ms cubic-bezier(.22,.75,.2,1) both;
+  }
+  @keyframes garment-model-reveal {
+    from { clip-path: inset(0 0 100%); }
+    to { clip-path: inset(0); }
+  }
 }

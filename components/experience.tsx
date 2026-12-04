@@ -1,7 +1,7 @@
 ﻿'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Globe2, Map, RotateCcw, Plus, Minus, Maximize2, X } from 'lucide-react'
 import { useJourney } from '@/lib/store'
@@ -10,17 +10,18 @@ import { BrandIntro } from './ui-layer/brand-intro'
 import { getCompletedLogoCanvas } from './ui-layer/particle-logo'
 import ClientDialogs from './ui-layer/client-dialogs'
 import { isLocalApiHost } from '@/lib/local-api'
+import { getLocation } from '@/lib/locations'
+import { DEFAULT_MOCKUPS } from '@/lib/mockups'
 import { MusicToggle } from './ui-layer/music-toggle'
-import { CursorPicker } from './ui-layer/cursor-picker'
 import { GuidedJourney } from './ui-layer/guided-journey'
 import { GarmentWorld } from './ui-layer/garment-world'
-import { GalaxyPicker } from './ui-layer/galaxy-picker'
+import { preloadGarmentPreview } from './ui-layer/garment-preview'
+import { JourneyCurtain, JourneyNarrative } from './ui-layer/journey-reveal'
 import { GalaxyBackdrop } from './ui-layer/galaxy-backdrop'
 import { FlatWorldMap } from './ui-layer/flat-world-map'
 
 const SceneCanvas = dynamic(() => import('./canvas/scene-canvas'), { ssr: false })
 const ClothingRailStage = dynamic(() => import('./ui-layer/clothing-rail-stage').then(module=>module.ClothingRailStage), { ssr: false })
-const openCollection = () => useJourney.getState().setStage('rail')
 
 function JourneySaveNotice() {
   const error = useJourney(state => state.journeySaveError)
@@ -29,36 +30,12 @@ function JourneySaveNotice() {
   return <aside className="journey-save-notice" role="alert">{error} <button type="button" onClick={retry}>Retry</button></aside>
 }
 
-const portalMessages = [
-  ['Your emblem is complete', 'Your journey now has a signature.'],
-  ['Entering the portal', 'From your coordinates to the collection.'],
-  ['Discover the collection', 'Find the piece that carries your story.'],
-]
-
-function EmblemPortal({ onComplete }: { onComplete: () => void }) {
-  const [messageIndex, setMessageIndex] = useState(0)
-  useEffect(() => {
-    const timers = [
-      window.setTimeout(() => setMessageIndex(1), 1600),
-      window.setTimeout(() => setMessageIndex(2), 3200),
-      window.setTimeout(onComplete, 5000),
-    ]
-    return () => timers.forEach(timer => window.clearTimeout(timer))
-  }, [onComplete])
-  const [title, caption] = portalMessages[messageIndex]
-  return <div className="emblem-progress-stage emblem-complete-overlay">
-    <div className="emblem-progress" role="status" aria-atomic="true">
-      <div className="emblem-portal-message" key={title}>
-        <span>{title}</span><small>{caption}</small>
-      </div>
-    </div>
-  </div>
-}
-
 export function Experience() {
   const root=useRef<HTMLElement>(null)
   const switching=useRef(false)
   const [expanded, setExpanded] = useState(false)
+  const [transitionTarget, setTransitionTarget] = useState<'rail' | 'world' | null>(null)
+  const transitioning = transitionTarget !== null
   const expandTrigger = useRef<HTMLButtonElement>(null)
   const expandedView = useRef<HTMLDivElement>(null)
   const [introComplete, setIntroComplete] = useState(false)
@@ -66,12 +43,28 @@ export function Experience() {
   const [brandCanvas,setBrandCanvas]=useState<HTMLCanvasElement|null>(null)
   useEffect(()=>{const canvas=getCompletedLogoCanvas();if(canvas)setBrandCanvas(canvas)},[])
   const webgl = useEnvironment()
-  const { stage, ready, setReady, setStage, emblemReady, reducedMotion, mapView, setMapView, zoomMap } = useJourney()
+  const { stage, ready, setReady, setStage, emblemReady, emblemSeed, origin, destination, mockupId, reducedMotion, mapView, setMapView, zoomMap } = useJourney()
   const inWorld = stage === 'world'
   const transferring = stage === 'garment'
   const onRail = stage === 'rail'
   const revealed = stage === 'reveal' || onRail || transferring || inWorld
   const flat = mapView === 'flat' && !revealed
+  const from = origin ? getLocation(origin).name : ''
+  const to = destination ? getLocation(destination).name : ''
+  const transitionTo = useCallback((target: 'rail' | 'world') => {
+    if (reducedMotion) setStage(target)
+    else setTransitionTarget(target)
+  }, [reducedMotion, setStage])
+  const enterCollection = useCallback(() => transitionTo('rail'), [transitionTo])
+  const enterStudio = useCallback(() => transitionTo('world'), [transitionTo])
+  const revealDestination = useCallback(() => {
+    if (transitionTarget) setStage(transitionTarget)
+  }, [setStage, transitionTarget])
+  const endTransition = useCallback(() => setTransitionTarget(null), [])
+  useEffect(() => {
+    if (stage !== 'reveal' || !emblemReady) return
+    preloadGarmentPreview(DEFAULT_MOCKUPS.find(asset => asset.id === mockupId) ?? DEFAULT_MOCKUPS[0])
+  }, [emblemReady, mockupId, stage])
   useEffect(() => { if (flat || revealed) setExpanded(false) }, [flat, revealed])
   useEffect(() => {
     if (!expanded) return
@@ -137,8 +130,7 @@ export function Experience() {
     <ClientDialogs enabled={introComplete && !expanded && isLocalApiHost()}/>
     <JourneySaveNotice/>
     <MusicToggle enabled={logoDocked}/>
-    <CursorPicker enabled={introComplete}/>
-    <div className={`experience-content${introComplete ? ' is-entered' : ''}${inWorld || transferring ? ' is-garment-world' : ''}`} inert={!introComplete || expanded} aria-hidden={!introComplete || expanded}>
+    <div className={`experience-content${introComplete ? ' is-entered' : ''}${inWorld || transferring ? ' is-garment-world' : ''}`} inert={!introComplete || expanded || transitioning} aria-hidden={!introComplete || expanded || transitioning}>
       {!revealed && <>
 
         {introComplete && <GuidedJourney canReveal={Boolean(webgl && ready)} />}
@@ -148,11 +140,12 @@ export function Experience() {
         {!flat && webgl && <button ref={expandTrigger} type="button" className="globe-expand-button" onClick={() => setExpanded(true)} aria-haspopup="dialog"><Maximize2 size={15}/><span>Expand globe</span></button>}
         </div></div>
       </>}
-      {stage === 'reveal' && emblemReady && <EmblemPortal onComplete={openCollection} />}
-      {(inWorld || transferring) && <GarmentWorld />}
-      {onRail && <ClothingRailStage />}
+      {stage === 'reveal' && emblemReady && !transitioning && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={enterCollection} />}
+      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} />}
+      {onRail && <ClothingRailStage transitioning={transitioning} onContinue={enterStudio} />}
       {!revealed && !ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
       {webgl === false && <p className="webgl-notice">3D preview is unavailable on this device. You can still choose your journey coordinates.</p>}
     </div>
+    {transitioning && <JourneyCurtain origin={from} destination={to} seed={emblemSeed} onCovered={revealDestination} onComplete={endTransition} />}
   </main>
 }

@@ -1,9 +1,9 @@
-﻿'use client'
+'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MockupAsset } from '@/lib/mockups'
 import { MockupGraphic } from './mockup-graphic'
-import { GarmentPoster, GarmentPreview } from './garment-preview'
+import { GarmentPreview } from './garment-preview'
 
 // Space between the front slide and each rear slide at rest, in screen pixels.
 const MOCKUP_GAP_PX = 20
@@ -15,18 +15,19 @@ function orbitRadius(width:number) {
   const rearHalfWidth = frontHalfWidth * 0.535
   const edge = frontHalfWidth + MOCKUP_GAP_PX
   return perspective * (edge + rearHalfWidth) /
-    (perspective * Math.sin(2 * Math.PI / 3) - edge * 1.5)
+    Math.max(180, perspective * Math.sin(2 * Math.PI / 3) - edge * 1.5)
 }
 
 const frontIndex=(rotation:number,count:number)=>((Math.round(-rotation/(360/count))%count)+count)%count
 const nearestRotation=(rotation:number,index:number,count:number)=>{const target=-index*(360/count);return target+Math.round((rotation-target)/360)*360}
 
 /** Full circular orbit of original images; mouse drag can continue across any number of turns. */
-export function MockupCarousel({assets,asset,color,seed,replay,onChoose}:{assets:MockupAsset[];asset:MockupAsset;color:string;seed:number;replay:number;onChoose:(asset:MockupAsset)=>void}) {
+export function MockupCarousel({assets,asset,color,seed,onChoose}:{assets:MockupAsset[];asset:MockupAsset;color:string;seed:number;onChoose:(asset:MockupAsset)=>void}) {
   const count=assets.length,step=360/count,index=Math.max(0,assets.findIndex(item=>item.id===asset.id))
   const [rotation,setRotation]=useState(-index*step)
   const rotationRef=useRef(rotation)
-  const [radius,setRadius]=useState(160)
+  const [width,setWidth]=useState(0)
+  const radius=width?orbitRadius(width):160
   const [dragging,setDragging]=useState(false)
   const [zoom,setZoom]=useState(1)
   const [productRotation,setProductRotation]=useState({x:0,y:0})
@@ -37,12 +38,12 @@ export function MockupCarousel({assets,asset,color,seed,replay,onChoose}:{assets
   const drag=useRef<{x:number;y:number;rotation:number;product:{x:number;y:number};mode:'product'|'carousel';id:string}|null>(null)
   const rotate=(value:number)=>{rotationRef.current=value;setRotation(value)}
   useEffect(()=>{turnProduct({x:0,y:0})},[asset.id])
-  useEffect(()=>{const next=nearestRotation(rotationRef.current,index,count);rotationRef.current=next;setRotation(next)},[index,count])
+  useLayoutEffect(()=>{const next=nearestRotation(rotationRef.current,index,count);rotationRef.current=next;setRotation(next)},[index,count])
   useEffect(()=>{
     const element=host.current;if(!element)return
     const observer = new ResizeObserver(entries => {
       const width = entries[0].contentRect.width
-      if (width > 0) setRadius(orbitRadius(width))
+      if (width > 0) setWidth(width)
     })
     observer.observe(element)
     const wheel=(event:WheelEvent)=>{event.preventDefault();setZoom(value=>Math.max(.7,Math.min(1.35,value*Math.exp(-event.deltaY*.001))))}
@@ -62,7 +63,18 @@ export function MockupCarousel({assets,asset,color,seed,replay,onChoose}:{assets
       {assets.map((item,i)=>{
         const active=i===index,net=rotation+i*step,front=(Math.cos(net*Math.PI/180)+1)/2
         return <div key={item.id} data-mockup-id={item.id} className={`mockup-orbit-slot${active?' is-active':''}`} role="group" aria-roledescription="slide" aria-label={`${i+1} of ${count}: ${item.name}`} aria-current={active?'true':undefined} style={{transform:`rotateY(${i*step}deg) translateZ(${radius}px)`}}>
-          <div className={`mockup-orbit-image${item.modelSrc?' is-model':''}`} style={{transform:`rotateY(${-net}deg) translateY(${item.modelSrc?0:-front*14}px) scale(${(.38+front*.62)*(active&&!item.modelSrc?zoom:1)})`,opacity:.48+front*.52}}>{item.modelSrc?<div className={`mockup-model-shell${active?' is-active':''}`}>{active?<GarmentPreview asset={item} color={color} seed={seed} replay={replay+localReplay} active/>:<GarmentPoster asset={item} dimmed={color==='original'||color==='#171b19'} lazy/>}</div>:<div className="mockup-product-turn" style={{transform:active?`rotateX(${productRotation.x}deg) rotateY(${productRotation.y}deg)`:undefined}}><div className="mockup-product-face is-front"><MockupGraphic asset={item} color={color} seed={seed} replay={active?replay+localReplay:0} showEmblem={active}/></div><div className="mockup-product-face is-back"><MockupGraphic asset={item} color={color} seed={seed} replay={active?replay+localReplay:0} side="back" showEmblem={false}/></div></div>}</div>
+          <div className={`mockup-orbit-image${item.modelSrc?' is-model':''}`} style={{transform:`rotateY(${-net}deg) translateY(${item.modelSrc?0:-front*14}px) scale(${(.38+front*.62)*(active&&!item.modelSrc?zoom:1)})`,opacity:item.modelSrc?1:.48+front*.52}}>
+            {item.modelSrc ? (
+              <div className={`mockup-model-shell${active?' is-active':''}`}>
+                <GarmentPreview asset={item} color={color} seed={seed} replay={localReplay} active={active} />
+              </div>
+            ) : (
+              <div className="mockup-product-turn" style={{transform:active?`rotateX(${productRotation.x}deg) rotateY(${productRotation.y}deg)`:undefined}}>
+                <div className="mockup-product-face is-front"><MockupGraphic asset={item} color={color} seed={seed} replay={active?localReplay:0} showEmblem={active}/></div>
+                <div className="mockup-product-face is-back"><MockupGraphic asset={item} color={color} seed={seed} replay={active?localReplay:0} side="back" showEmblem={false}/></div>
+              </div>
+            )}
+          </div>
         </div>
       })}
     </div>

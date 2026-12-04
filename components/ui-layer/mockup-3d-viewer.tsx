@@ -2,7 +2,7 @@
 
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { MathUtils, PerspectiveCamera, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { ObjGarment } from '../canvas/obj-garment'
@@ -116,13 +116,17 @@ function FirstModelFrame({ onReady }: { onReady: () => void }) {
   return null
 }
 
-class ModelBoundary extends Component<{children:ReactNode;retry:()=>void},{failed:boolean}> {
-  state={failed:false}
+class ModelBoundary extends Component<{assetId:string;children:ReactNode;retry:()=>void;onError:()=>void},{assetId:string;failed:boolean}> {
+  state={assetId:this.props.assetId,failed:false}
+  static getDerivedStateFromProps({assetId}:{assetId:string},state:{assetId:string}){
+    return assetId===state.assetId?null:{assetId,failed:false}
+  }
   static getDerivedStateFromError(){return {failed:true}}
+  componentDidCatch(){this.props.onError()}
   render(){return this.state.failed?<div className="mockup-model-error" role="alert"><p>This 3D model could not load.</p><button type="button" onClick={this.props.retry}>Try again</button></div>:this.props.children}
 }
 
-function FitCamera({reset,bounds,onFit}:{reset:number;bounds:[number,number,number];onFit:(distance:number)=>void}) {
+function FitCamera({assetId,reset,bounds,onFit}:{assetId:string;reset:number;bounds:[number,number,number];onFit:(distance:number)=>void}) {
   const {camera,size,invalidate}=useThree()
   useEffect(()=>{
     if(!(camera instanceof PerspectiveCamera))return
@@ -130,7 +134,7 @@ function FitCamera({reset,bounds,onFit}:{reset:number;bounds:[number,number,numb
     const aspect=Math.max(.2,size.width/Math.max(1,size.height))
     const distance=Math.max(bounds[1]/(2*tangent),bounds[0]/(2*tangent*aspect))*1.08+bounds[2]/2
     camera.position.set(0,0,distance);camera.lookAt(0,0,0);camera.updateProjectionMatrix();onFit(distance);invalidate()
-  },[camera,size.width,size.height,reset,bounds,onFit,invalidate])
+  },[assetId,camera,size.width,size.height,reset,bounds,onFit,invalidate])
   return null
 }
 
@@ -138,8 +142,24 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
   const host=useRef<HTMLDivElement>(null)
   const [attempt,setAttempt]=useState(0),[reset,setReset]=useState(0),[distance,setDistance]=useState(6)
   const [bounds,setBounds]=useState<[number,number,number]>([2.8,2.8,1.2])
-  const [loaded,setLoaded]=useState(false)
-  const modelReady=useCallback(()=>setLoaded(true),[])
+  const [loadedAsset,setLoadedAsset]=useState<string|null>(null)
+  const [failedAsset,setFailedAsset]=useState<string|null>(null)
+  const assetId=asset.id
+  const currentAsset=useRef(assetId)
+  currentAsset.current=assetId
+  const loaded=loadedAsset===assetId,failed=failedAsset===assetId
+  useLayoutEffect(()=>{
+    setLoadedAsset(null)
+    setFailedAsset(null)
+  },[assetId])
+  const modelReady=useCallback(()=>{
+    if(currentAsset.current!==assetId)return
+    setLoadedAsset(assetId)
+    setFailedAsset(null)
+  },[assetId])
+  const modelFailed=useCallback(()=>{
+    if(currentAsset.current===assetId)setFailedAsset(assetId)
+  },[assetId])
   useEffect(()=>{
     useLoader.preload(TextureLoader,'/images/monogram-globe.png')
     const node=host.current;if(!node||hoverView)return
@@ -149,21 +169,22 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
     return()=>node.removeEventListener('wheel',stop)
   },[hoverView])
   const retry=()=>{
-    setLoaded(false)
+    setLoadedAsset(null)
+    setFailedAsset(null)
     useLoader.clear(GLTFLoader,asset.modelSrc!)
     useLoader.clear(TextureLoader,'/images/monogram-globe.png')
     setAttempt(value=>value+1)
   }
-  return <div ref={host} className="mockup-3d-viewer" role="group" aria-label={hoverView ? `${asset.name}. Move the mouse or drag to rotate.` : `${asset.name}. Drag to rotate, scroll or pinch to zoom, double-click to reset.`} data-model-src={asset.modelSrc} data-model-state={loaded?'ready':'loading'} aria-busy={!loaded} onKeyDown={event=>{if(active)event.stopPropagation()}} onPointerDown={event=>{if(active)event.stopPropagation()}} onDoubleClick={event=>{if(active){event.stopPropagation();setReset(value=>value+1)}}}>
-    <ModelBoundary key={`${asset.id}-${attempt}`} retry={retry}>
+  return <div ref={host} className="mockup-3d-viewer" role="group" aria-label={hoverView ? `${asset.name}. Move the mouse or drag to rotate.` : `${asset.name}. Drag to rotate, scroll or pinch to zoom, double-click to reset.`} data-model-src={asset.modelSrc} data-model-state={failed?'error':loaded?'ready':'loading'} aria-busy={!loaded&&!failed} onKeyDown={event=>{if(active)event.stopPropagation()}} onPointerDown={event=>{if(active)event.stopPropagation()}} onDoubleClick={event=>{if(active){event.stopPropagation();setReset(value=>value+1)}}}>
+    <ModelBoundary key={attempt} assetId={assetId} retry={retry} onError={modelFailed}>
       <Canvas frameloop="demand" dpr={[1,1.5]} resize={{offsetSize:true}} camera={{position:[0,0,6],fov:35}} gl={{alpha:true,antialias:true}} onCreated={({gl})=>{gl.localClippingEnabled=true;gl.setClearColor(0x000000,0)}}>
         <ambientLight intensity={.7}/><hemisphereLight args={['#eeeeee','#303030',1.5]}/>
         <directionalLight position={[3,4,5]} intensity={2.4}/><directionalLight position={[-4,2,1]} intensity={1.1}/><directionalLight position={[1,3,-4]} intensity={2}/>
         <Suspense fallback={null}>
-          <ObjGarment asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={setBounds}/>
-          <FirstModelFrame onReady={modelReady}/>
+          <ObjGarment key={assetId} asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={setBounds}/>
+          <FirstModelFrame key={`first-frame-${assetId}`} onReady={modelReady}/>
         </Suspense>
-        <FitCamera reset={reset} bounds={bounds} onFit={setDistance}/>
+        <FitCamera assetId={assetId} reset={reset} bounds={bounds} onFit={setDistance}/>
         {hoverView ? <HoverCamera host={host} distance={distance} view={hoverView}/> : <>
           <BackDesignView distance={distance}/>
           <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15} enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}/>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import ClothingRailHero from "@/components/ui/product-rail-gallery";
 import { RAIL_DEMO_ITEMS } from "@/components/ui/demo";
@@ -23,18 +23,17 @@ const productCategories = {
 };
 
 /** The collection interlude: completed emblem → interactive rail → mockups. */
-export function ClothingRailStage() {
-  const setStage=useJourney(s=>s.setStage);
-  const reduced=useJourney(s=>s.reducedMotion);
+export function ClothingRailStage({ onContinue, transitioning }: { onContinue: () => void; transitioning: boolean }) {
   const selectedId=useJourney(s=>s.mockupId);
   const asset=DEFAULT_MOCKUPS.find(item=>item.id===selectedId)??DEFAULT_MOCKUPS[0];
   const host=useRef<HTMLDivElement>(null);
-  const [leaving,setLeaving]=useState(false);
-  const finish=useCallback(()=>{
+  const finish=()=>{
     preloadGarmentPreview(asset);
-    setLeaving(true);
-  },[asset]);
-  useEffect(()=>{host.current?.focus({preventScroll:true})},[]);
+    onContinue();
+  };
+  useEffect(()=>{
+    if (!transitioning) host.current?.focus({preventScroll:true});
+  },[transitioning]);
   useEffect(()=>{
     const preload=()=>preloadGarmentPreview(asset);
     if (typeof window.requestIdleCallback === "function") {
@@ -44,12 +43,7 @@ export function ClothingRailStage() {
     const timer=window.setTimeout(preload,250);
     return()=>window.clearTimeout(timer);
   },[asset]);
-  useEffect(()=>{
-    if(!leaving)return;
-    const timer=window.setTimeout(()=>setStage('world'),reduced?0:450);
-    return()=>window.clearTimeout(timer);
-  },[leaving,reduced,setStage]);
-  return <div ref={host} className={`clothing-rail-screen${leaving?' is-leaving':''}`} tabIndex={-1} aria-label="Explore the clothing rail" aria-busy={leaving} inert={leaving}>
+  return <div ref={host} className="clothing-rail-screen" tabIndex={-1} aria-label="Explore the clothing rail">
     <GlobeReturn />
     <ClothingRailHero
       items={RAIL_DEMO_ITEMS}

@@ -6,7 +6,13 @@ import { DEFAULT_MOCKUPS, GARMENT_COLORS, type MockupAsset } from '@/lib/mockups
 import { useJourney } from '@/lib/store'
 import { HeritageStory } from './heritage-story'
 import { MockupCarousel } from './mockup-carousel'
+import { preloadGarmentPreview } from './garment-preview'
 import { GlobeReturn } from './globe-return'
+
+function preloadStoryGarment() {
+  const hoodie = DEFAULT_MOCKUPS.find(asset => asset.id === 'original-hoodie')
+  if (hoodie) preloadGarmentPreview(hoodie)
+}
 
 function BackDesignTabs() {
   const design=useJourney(s=>s.backDesign)
@@ -20,7 +26,7 @@ function BackDesignTabs() {
   }}>{(['prvlg','monogram'] as const).map(value=><button key={value} type="button" role="tab" data-design={value} aria-selected={design===value} tabIndex={design===value?0:-1} onClick={()=>setDesign(value)}>{value==='prvlg'?'PRVLG':'Monogram'}</button>)}</div></div>
 }
 
-export function GarmentWorld() {
+export function GarmentWorld({ transitioning }: { transitioning: boolean }) {
   const {origin,destination,emblemSeed}=useJourney()
   const assets: MockupAsset[] = DEFAULT_MOCKUPS
   const selected=useJourney(s=>s.mockupId)
@@ -46,24 +52,23 @@ export function GarmentWorld() {
     {name:'Gold',value:'#ffcd45'},{name:'White',value:'#ffffff'},
     {name:'Orange',value:'#ff7834'},{name:'Red',value:'#ff3d4d'},
   ]:GARMENT_COLORS
-  const [replay,setReplay]=useState(0)
   const [storyOpen,setStoryOpen]=useState(false)
   const heading=useRef<HTMLHeadingElement>(null)
   const storyTrigger=useRef<HTMLButtonElement>(null)
   const returningFromStory=useRef(false)
   useEffect(()=>{
-    if (storyOpen) return
+    if (storyOpen || transitioning) return
     const target = returningFromStory.current ? storyTrigger.current : heading.current
     target?.focus({preventScroll:true})
-  },[storyOpen])
+  },[storyOpen,transitioning])
   const asset=assets.find(item=>item.id===selected)||assets[0]
   if(!origin||!destination)return null
   if(storyOpen)return <HeritageStory asset={asset} seed={emblemSeed} onBack={()=>{
     returningFromStory.current=true
     setStoryOpen(false)
   }}/>
-  const choose=(item:MockupAsset)=>{setSelected(item.id);setReplay(value=>value+1)}
-  const carousel=<MockupCarousel assets={assets} asset={asset} color={color} seed={emblemSeed} replay={replay} onChoose={choose}/>
+  const choose=(item:MockupAsset)=>setSelected(item.id)
+  const carousel=<MockupCarousel assets={assets} asset={asset} color={color} seed={emblemSeed} onChoose={choose}/>
   return <section className="mockup-studio" aria-label="Your garment mockup studio">
     <header className="mockup-studio-heading"><span>YOUR MOCKUP STUDIO</span><h1 ref={heading} tabIndex={-1}>{asset.name}</h1></header>
     <aside className="mockup-color-panel"><BackDesignTabs/><h2>Choose your color.</h2>
@@ -74,8 +79,10 @@ export function GarmentWorld() {
       {editingMonogram&&<p className="monogram-glow-caption">Self-lit glow follows your color.</p>}
     </aside>
     <div className={`mockup-center-stage${asset.modelSrc?' has-3d-model':''}`}>{carousel}</div>
-    <aside className="mockup-change-panel"><button type="button" className="mockup-change-button" onClick={()=>choose(assets[(assets.findIndex(item=>item.id===asset.id)+1)%assets.length])}>Change mockup <ArrowRight size={16}/></button></aside>
-    <button ref={storyTrigger} type="button" className="journey-next mockup-story-next" onClick={()=>setStoryOpen(true)}>Read the Heritage Story <ArrowRight aria-hidden="true" size={16}/></button>
+    <aside className="mockup-change-panel">
+      <button type="button" className="mockup-change-button" onClick={()=>choose(assets[(assets.findIndex(item=>item.id===asset.id)+1)%assets.length])}>Change mockup <ArrowRight size={16}/></button>
+    </aside>
+    <button ref={storyTrigger} type="button" className="journey-next mockup-story-next" onPointerEnter={preloadStoryGarment} onFocus={preloadStoryGarment} onClick={()=>setStoryOpen(true)}>Read the Heritage Story <ArrowRight aria-hidden="true" size={16}/></button>
     <GlobeReturn />
   </section>
 }

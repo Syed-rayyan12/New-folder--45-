@@ -15,11 +15,10 @@ export function preloadGarmentPreview(asset: MockupAsset) {
   }
 }
 
-export function GarmentPoster({ asset, view = 'front', lazy = false, dimmed = false }: {
+function GarmentPoster({ asset, view = 'front', lazy = false }: {
   asset: MockupAsset
   view?: 'front' | 'back'
   lazy?: boolean
-  dimmed?: boolean
 }) {
   return <img
     className="garment-poster"
@@ -29,7 +28,6 @@ export function GarmentPoster({ asset, view = 'front', lazy = false, dimmed = fa
     fetchPriority={lazy ? undefined : 'high'}
     decoding="async"
     draggable={false}
-    style={dimmed ? { filter: 'grayscale(1) brightness(.34)' } : undefined}
   />
 }
 
@@ -37,9 +35,9 @@ export function GarmentPreview({ showModel = true, lazy = false, ...props }: Com
   showModel?: boolean
   lazy?: boolean
 }) {
-  const black = props.color === 'original' || props.color === '#171b19'
   return <div className="garment-preview">
-    <GarmentPoster asset={props.asset} view={props.hoverView} lazy={lazy} dimmed={black} />
-    {showModel && props.asset.modelSrc && <Model {...props} />}
+    {props.asset.modelSrc
+      ? showModel && <Model {...props} />
+      : <GarmentPoster asset={props.asset} view={props.hoverView} lazy={lazy} />}
   </div>
 }
