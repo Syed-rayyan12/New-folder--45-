@@ -34,6 +34,9 @@ function HoverCamera({ host, distance, view }: {
   const { invalidate } = useThree()
   const target = useRef({ yaw: 0, pitch: 0 })
   const angle = useRef({ yaw: 0, pitch: 0 })
+  // The story's front view angles toward the sleeve so the baked print and
+  // its spacing below the shoulder are visible before the garment is rotated.
+  const restingYaw = view === 'back' ? Math.PI : Math.PI / 5
   useEffect(() => {
     const element = host.current
     if (!element) return
@@ -93,7 +96,7 @@ function HoverCamera({ host, distance, view }: {
     const moving = Math.abs(current.yaw - next.yaw) + Math.abs(current.pitch - next.pitch) > .001
     if (!moving) angle.current = { ...next }
     const { yaw, pitch } = angle.current
-    const facing = yaw + (view === 'back' ? Math.PI : 0)
+    const facing = yaw + restingYaw
     camera.position.set(
       distance * Math.sin(facing) * Math.cos(pitch),
       distance * Math.sin(pitch),

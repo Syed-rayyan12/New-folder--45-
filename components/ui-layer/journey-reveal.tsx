@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { memo, useEffect, useState } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { buildSacredEmblem } from '@/lib/sacred-emblem'
 import styles from '@/styles/ui-layer/journey-reveal.module.css'
 
@@ -34,26 +34,18 @@ export function JourneyNarrative({ origin, destination, reduced, onComplete }: {
   </div>
 }
 
-export function JourneyCurtain({ origin, destination, seed, onCovered, onComplete }: {
+export type JourneySplashDetails = {
   origin: string
   destination: string
   seed: number
-  onCovered: () => void
-  onComplete: () => void
-}) {
-  const emblem = useMemo(() => buildSacredEmblem(seed), [seed])
-  const radius = Math.max(...emblem.strokes.flatMap(stroke => stroke.points.map(point => Math.hypot(point.x, point.y)))) + .12
-  useEffect(() => {
-    const covered = window.setTimeout(onCovered, 460)
-    const complete = window.setTimeout(onComplete, 1500)
-    return () => {
-      window.clearTimeout(covered)
-      window.clearTimeout(complete)
-    }
-  }, [onCovered, onComplete])
+}
 
-  return createPortal(<div className={styles.shield} aria-hidden="true">
-    <div className={styles.curtain} onAnimationEnd={onComplete}>
+export const JourneySplash = memo(function JourneySplash({ origin, destination, seed }: JourneySplashDetails) {
+  const emblem = buildSacredEmblem(seed)
+  const radius = Math.max(...emblem.strokes.flatMap(stroke => stroke.points.map(point => Math.hypot(point.x, point.y)))) + .12
+
+  return <div className={styles.splash}>
+    <div className={styles.emblemSpin}>
       <svg viewBox={[-radius, -radius, radius * 2, radius * 2].join(' ')} className={styles.emblem}>
         <g transform="scale(1,-1)" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
           {emblem.strokes.map((stroke, index) => <polyline key={index}
@@ -62,7 +54,9 @@ export function JourneyCurtain({ origin, destination, seed, onCovered, onComplet
           />)}
         </g>
       </svg>
-      <div className={styles.route}><span>{origin}</span><span>→</span><span>{destination}</span></div>
     </div>
-  </div>, document.body)
-}
+    <div className={styles.route}>
+      <span>{origin}</span><ArrowRight aria-hidden="true" /><span>{destination}</span>
+    </div>
+  </div>
+})

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft } from 'lucide-react'
 import { DEFAULT_MOCKUPS, type MockupAsset } from '@/lib/mockups'
 import { GarmentPreview } from './garment-preview'
-import styles from './heritage-story.module.css'
+import styles from '@/styles/ui-layer/heritage-story.module.css'
 
 const hoodie = DEFAULT_MOCKUPS.find(asset => asset.id === 'original-hoodie')!
 function StoryGarment({ asset, seed, view = 'front', large = false }: {
@@ -51,7 +51,7 @@ export function HeritageStory({ asset, seed, onBack }: {
       </nav>
 
       <article className={styles.story}>
-        <header className={styles.hero}>
+        <header className={`${styles.hero} ${styles.paperFolds}`}>
           <div>
             <p className={styles.label}>Who we are</p>
             <h1 id="heritage-story-title" ref={heading} tabIndex={-1}>Many Cultures.<br />Many Journeys.<br />One Humanity.</h1>
@@ -72,7 +72,7 @@ export function HeritageStory({ asset, seed, onBack }: {
           <StoryGarment asset={asset} seed={seed} large />
         </figure>}
 
-        <section className={`${styles.chapter} ${styles.tribe}`} aria-labelledby="heritage-tribe-title">
+        <section className={`${styles.chapter} ${styles.tribe} ${styles.paperFolds}`} aria-labelledby="heritage-tribe-title">
           <StoryGarment asset={hoodie} seed={seed} view="back" />
           <div>
             <p className={styles.label}>Find your tribe</p>

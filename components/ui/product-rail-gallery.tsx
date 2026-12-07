@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Lock, X } from "lucide-react";
+import { ArrowDownRight, ChevronLeft, ChevronRight, Lock, X } from "lucide-react";
 
 export type GarmentKind = "tee" | "knit" | "hoodie" | "shirt" | "jacket" | "coat";
 export interface RailGarment {
@@ -561,19 +561,156 @@ export function ClothingRailHero({items,productCategories,eyebrow,heading,captio
   </section>;
 }
 
+type ProductCategory = { name: string; products: RailGarment[] };
+
+function CategoryCarousel({ id, categories, reduced, onChoose }: {
+  id: string;
+  categories: ProductCategory[];
+  reduced: boolean;
+  onChoose: (category: ProductCategory) => void;
+}) {
+  const track = React.useRef<HTMLDivElement>(null);
+  const original = React.useRef<HTMLDivElement>(null);
+  const position = React.useRef({ width: 0, step: 0, offset: 0, written: 0, resumeAt: 0 });
+  const move = React.useRef<{ start: number; distance: number; time: number } | null>(null);
+  const [revealed, setRevealed] = React.useState(false);
+  const loop = categories.length > 1;
+
+  React.useLayoutEffect(() => {
+    const viewport = track.current;
+    const group = original.current;
+    if (!viewport || !group) return;
+    const state = position.current;
+    const hover = window.matchMedia("(hover: hover)");
+    let visible = false;
+    let animation = 0;
+    let last = 0;
+    const measure = () => {
+      const width = group.getBoundingClientRect().width;
+      const offset = state.width ? Math.max(0, viewport.scrollLeft % state.width) : 0;
+      state.width = width;
+      state.step = width / categories.length;
+      move.current = null;
+      state.offset = loop ? width + offset : 0;
+      viewport.scrollLeft = state.offset;
+      state.written = viewport.scrollLeft;
+    };
+    const resize = new ResizeObserver(measure);
+    resize.observe(group);
+    measure();
+
+    const frame = (time: number) => {
+      const elapsed = Math.min(time - (last || time), 50);
+      last = time;
+      if (Math.abs(viewport.scrollLeft - state.written) > 1) {
+        state.offset = viewport.scrollLeft;
+        state.written = viewport.scrollLeft;
+        state.resumeAt = time + 900;
+        move.current = null;
+      }
+      const slide = move.current;
+      if (slide) {
+        const progress = Math.min((time - slide.time) / 650, 1);
+        state.offset = slide.start + slide.distance * (1 - (1 - progress) ** 3);
+        if (progress === 1) move.current = null;
+      } else if (!reduced && time >= state.resumeAt && !viewport.matches(":focus-within, :active") && !(hover.matches && viewport.matches(":hover"))) {
+        state.offset += elapsed * .026;
+      } else {
+        animation = requestAnimationFrame(frame);
+        return;
+      }
+      if (state.width) {
+        const wrapped = ((state.offset % state.width) + state.width) % state.width;
+        viewport.scrollLeft = state.width + wrapped;
+        state.written = viewport.scrollLeft;
+        if (!move.current) state.offset = state.width + wrapped;
+      }
+      animation = requestAnimationFrame(frame);
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting === visible) return;
+      visible = entry.isIntersecting;
+      cancelAnimationFrame(animation);
+      last = 0;
+      if (visible) {
+        setRevealed(true);
+        if (loop && !reduced) animation = requestAnimationFrame(frame);
+      }
+    });
+    observer.observe(viewport);
+    return () => {
+      cancelAnimationFrame(animation);
+      observer.disconnect();
+      resize.disconnect();
+    };
+  }, [categories.length, loop, reduced]);
+
+  const step = (direction: -1 | 1) => {
+    const viewport = track.current;
+    const state = position.current;
+    if (!viewport || !state.width) return;
+    if (Math.abs(viewport.scrollLeft - state.written) > 1) {
+      state.offset = viewport.scrollLeft;
+      state.written = viewport.scrollLeft;
+      move.current = null;
+    }
+    const distance = direction * state.step;
+    state.resumeAt = performance.now() + 1800;
+    if (reduced) {
+      const wrapped = ((viewport.scrollLeft + distance) % state.width + state.width) % state.width;
+      viewport.scrollLeft = state.width + wrapped;
+      state.offset = viewport.scrollLeft;
+      state.written = viewport.scrollLeft;
+      return;
+    }
+    const destination = move.current ? move.current.start + move.current.distance : state.offset;
+    move.current = { start: state.offset, distance: destination - state.offset + distance, time: performance.now() };
+  };
+
+  const controlClass = "inline-grid size-11 shrink-0 place-items-center rounded-full bg-card text-card-foreground hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring";
+  return <div className="grid min-w-0 gap-4">
+    <div className="flex items-center justify-between gap-2">
+      <h4 id={id} className="text-lg font-medium tracking-tight sm:text-2xl">Browse categories</h4>
+      {loop && <div className="flex shrink-0 gap-1 sm:gap-2" role="group" aria-label="Category slider controls">
+        <button type="button" className={controlClass} aria-label="Previous category" onClick={() => step(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+        <button type="button" className={controlClass} aria-label="Next category" onClick={() => step(1)}><ChevronRight size={20} aria-hidden="true" /></button>
+      </div>}
+    </div>
+    <div ref={track} className={`flex min-w-0 overflow-x-auto overscroll-x-contain py-2 [scrollbar-width:none] transition-[clip-path] duration-700 ease-out motion-reduce:[clip-path:none] motion-reduce:transition-none ${revealed ? "[clip-path:inset(0_0_0_0)]" : "[clip-path:inset(0_100%_0_0)]"}`} onKeyDown={event => {
+      if (!loop || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      step(event.key === "ArrowLeft" ? -1 : 1);
+    }}>
+      {(loop ? [-1, 0, 1, 2] : [0]).map(copy => <div key={copy} ref={copy === 0 ? original : undefined} aria-hidden={copy !== 0 || undefined} className="flex shrink-0 gap-3 pr-3 pl-1">
+        {categories.map(option => {
+          const cover = option.products.find(product => product.image);
+          return <button key={option.name} type="button" tabIndex={copy === 0 ? undefined : -1} aria-label={`Explore ${option.name}`} className="group grid w-36 shrink-0 cursor-pointer overflow-hidden rounded-xl bg-card text-left text-card-foreground transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring sm:w-44" onClick={() => onChoose(option)}>
+            <span className="grid aspect-square place-items-center overflow-hidden bg-gradient-to-b from-foreground/10 to-transparent">
+              {cover?.image && <img src={cover.image} alt="" loading="lazy" className="h-full w-full object-contain p-3 transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none" />}
+            </span>
+            <span className="grid gap-2 p-3">
+              <span className="text-sm font-medium">{option.name}</span>
+              <span className="flex items-center justify-between gap-1 text-xs text-muted-foreground">Explore <ArrowDownRight aria-hidden="true" className="size-4 shrink-0 group-hover:text-ring" /></span>
+            </span>
+          </button>;
+        })}
+      </div>)}
+    </div>
+  </div>;
+}
+
 function Detail({uid,items,productCategories,index,hanger,labels,reduced,source,onLift,onClose}:{uid:string;items:RailGarment[];productCategories?: Record<string, string[]>;index:number;hanger:"wood"|"matte"|"none";labels:ClothingRailHeroLabels;reduced:boolean;source:()=>DOMRect|null;onLift:(lifted:boolean)=>void;onClose:()=>void}) {
   const dialogRef=React.useRef<HTMLDivElement|null>(null),figureRef=React.useRef<HTMLDivElement|null>(null),spinRef=React.useRef<HTMLDivElement|null>(null),closeRef=React.useRef<HTMLButtonElement|null>(null);
   const [side,setSide]=React.useState<"front"|"back">("front"),[shown,setShown]=React.useState(false);
-  const [category, setCategory] = React.useState(() =>
-    Object.entries(productCategories ?? {}).find(([, ids]) => ids.includes(items[index].id))?.[0] ?? "All"
-  );
+  const productHeading = React.useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = React.useState(items[index].id);
   const item = items.find(product => product.id === selected) ?? items[index];
   const categories = Object.entries(productCategories ?? {}).flatMap(([name, ids]) => {
     const products = ids.flatMap(id => items.filter(product => product.id === id));
     return products.length ? [{ name, products }] : [];
   });
-  const categoryProducts = categories.find(option => option.name === category)?.products;
   const angle=React.useRef({value:0,target:0,velocity:0,raf:0,last:0,dragging:false,startX:0,startAngle:0});
   const closing=React.useRef(false), exitAnimation=React.useRef<Animation|null>(null);
   // Parent callbacks refer to the current lifted item. Keep them current without
@@ -636,7 +773,7 @@ function Detail({uid,items,productCategories,index,hanger,labels,reduced,source,
     if(event.key==="Escape"){event.preventDefault();dismiss();return;}
     if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();turnTo(side==="front"?"back":"front");return;}
     if(event.key!=="Tab")return;
-    const controls=Array.from(dialogRef.current?.querySelectorAll("button")??[]).filter(node=>!node.disabled),first=controls[0],last=controls[controls.length-1];
+    const controls=Array.from(dialogRef.current?.querySelectorAll("button")??[]).filter(node=>!node.disabled&&node.tabIndex>=0),first=controls[0],last=controls[controls.length-1];
     if(!first||!last)return;
     if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
@@ -656,23 +793,16 @@ function Detail({uid,items,productCategories,index,hanger,labels,reduced,source,
     <button ref={closeRef} type="button" onClick={dismiss} className={`fixed right-5 top-5 z-10 inline-flex min-h-11 items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium tracking-wide text-muted-foreground outline-none transition-[opacity,color] duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${shown?"opacity-100":"opacity-0"}`}>{labels.close}<X aria-hidden="true" className="size-3.5" strokeWidth={1.6}/></button>
     <div className="relative my-auto grid w-full max-w-5xl items-center gap-10 pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">{stage}<div className={`flex flex-col gap-4 text-center transition-[opacity,transform] delay-150 duration-500 motion-reduce:transition-none md:text-left ${shown?"translate-y-0 opacity-100":"translate-y-2 opacity-0"}`}>
       <p className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">{String(items.indexOf(item)+1).padStart(2,"0")} / {String(items.length).padStart(2,"0")}</p>
-      <h3 id={titleId} aria-live="polite" className="text-2xl font-medium tracking-tight sm:text-3xl">{item.name}</h3>{item.description&&<p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>}
+      <h3 ref={productHeading} id={titleId} tabIndex={-1} aria-live="polite" className="scroll-mt-20 text-2xl font-medium tracking-tight sm:text-3xl">{item.name}</h3>{item.description&&<p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>}
       {!!item.details?.length&&<ul className="flex flex-wrap justify-center gap-2 md:justify-start">{item.details.map(detail=><li key={detail} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{detail}</li>)}</ul>}
       <div role="group" aria-label={`${labels.front} / ${labels.back}`} className="mt-2 inline-flex justify-center gap-6 md:justify-start">{(["front","back"] as const).map(face=><button key={face} type="button" aria-pressed={side===face} onClick={()=>turnTo(face)} className={`relative min-h-11 pb-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${side===face?"text-foreground":"text-muted-foreground hover:text-foreground"}`}>{face==="front"?labels.front:labels.back}<span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px origin-left bg-foreground transition-transform duration-300 motion-reduce:transition-none ${side===face?"scale-x-100":"scale-x-0"}`}/></button>)}</div>
     </div>
-    {categories.length>0&&<footer className={`relative grid gap-3 border-t border-border py-4 transition-opacity duration-300 motion-reduce:transition-none md:col-span-2 ${shown?"opacity-100":"opacity-0"}`}>
-      <h4 id={`${uid}-categories`} className="text-center text-xs font-medium text-muted-foreground">Categories</h4>
-      <div role="group" aria-labelledby={`${uid}-categories`} className="flex flex-wrap justify-center gap-2">
-        {categories.map(option => <button key={option.name} type="button" aria-pressed={category===option.name} className="min-h-11 rounded-full border border-border px-4 text-sm focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background" onClick={() => {
-          if (category===option.name) return;
-          setCategory(option.name);
-          selectProduct(option.products[0]);
-        }}>{option.name}</button>)}
-      </div>
-      {categoryProducts&&categoryProducts.length>1&&<div role="group" aria-label={`${category} products`} className="flex flex-wrap justify-center gap-2">
-        {categoryProducts.map(product => <button key={product.id} type="button" aria-pressed={item.id===product.id} onClick={() => selectProduct(product)} className="min-h-11 rounded-full border border-border px-3 text-xs focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground">{product.name}</button>)}
-      </div>}
-    </footer>}
+    {categories.length>0&&<section aria-labelledby={`${uid}-categories`} className={`grid gap-5 py-6 transition-opacity duration-300 motion-reduce:transition-none md:col-span-2 ${shown?"opacity-100":"opacity-0"}`}>
+      <CategoryCarousel id={`${uid}-categories`} categories={categories} reduced={reduced} onChoose={({ products }) => {
+        selectProduct(products.find(product => product.image) ?? products[0]);
+        productHeading.current?.focus();
+      }} />
+    </section>}
     </div>
   </div>,document.body);
 }

@@ -15,7 +15,7 @@ export function TechPlaceEffect({ place, selected }: { place: Location; selected
   const reduced = useJourney(s=>s.reducedMotion)
   const wave=useRef<Mesh>(null),waveMaterial=useRef<MeshBasicMaterial>(null)
   const elapsed=useRef((Math.abs(place.lat)+Math.abs(place.lng))%1)
-  const aperture=useTexture('/vendor/ghostcat-earth/aperture.png')
+  const aperture=useTexture('/images/earth/aperture.png')
   const rotation=useMemo(()=>mapView === 'flat' ? new Quaternion() : new Quaternion().setFromUnitVectors(new Vector3(0,0,1),mapPosition(place.lat,place.lng,1,mapView)),[place.lat,place.lng,mapView])
   useFrame((_,delta)=>{
     if(!reduced)elapsed.current+=Math.min(delta,.05)*.38

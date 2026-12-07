@@ -16,7 +16,7 @@ globalThis.FileReader ??= class {
 }
 
 function shoulderRay(meshes, bounds) {
-  const ray = new Raycaster(new Vector3(3, .72, 0), new Vector3(-1, 0, 0))
+  const ray = new Raycaster(new Vector3(3, .448, 0), new Vector3(-1, 0, 0))
   const samples = Array.from({ length: 65 }, (_, index) => {
     ray.ray.origin.z = bounds.min.z + (bounds.max.z - bounds.min.z) * index / 64
     return ray.intersectObjects(meshes, false)[0]
@@ -91,11 +91,12 @@ function prepare(body) {
 }
 
 for (const name of ['t-shirt', 'hoodie', 'sweater']) {
-  const path = new URL(`../public/images/${name}-obj/${name}`, import.meta.url)
-  const source = await readFile(new URL(path.href + '.obj'), 'utf8')
+  const sourcePath = new URL(`../assets/garment-models/${name}/${name}.obj`, import.meta.url)
+  const outputPath = new URL(`../public/images/${name}-obj/${name}.glb`, import.meta.url)
+  const source = await readFile(sourcePath, 'utf8')
   const scene = new Scene()
   scene.add(prepare(new OBJLoader().parse(source)))
   const result = await new GLTFExporter().parseAsync(scene, { binary: true })
-  await writeFile(new URL(path.href + '.glb'), Buffer.from(result))
+  await writeFile(outputPath, Buffer.from(result))
   console.log(name, result.byteLength, 'bytes')
 }

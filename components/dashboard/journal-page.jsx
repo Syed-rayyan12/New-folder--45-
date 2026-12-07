@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { CheckCheck, Hexagon, Route, TriangleAlert, Users } from 'lucide-react'
 import { useDashboard, useDashboardSearch } from './dashboard-data'
-import styles from './workspace-pages.module.css'
+import styles from '@/styles/dashboard/workspace-pages.module.css'
 
 export function JournalPage() {
   const dashboardSearch = useDashboardSearch()

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
-import styles from './dashboard-motion.module.css'
+import styles from '@/styles/dashboard/dashboard-motion.module.css'
 
 const REGIONS='section:not([aria-label="Overview metrics"]):not([aria-label="Corridor metrics"]):not([aria-label="Campaign summary"]):not([aria-label="Journal summary"]),[class*="metrics"]>div,[class*="corridorMetrics"]>div,[class*="selectedPanel"]'
 const TEXT='h1,h2,h3,p,strong,dt,dd,label,th,td,time,svg text,[class*="pageHead"]>span,[class*="eventCategory"],[class*="collectionLocked"]>span'

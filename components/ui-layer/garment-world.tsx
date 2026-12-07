@@ -26,7 +26,11 @@ function BackDesignTabs() {
   }}>{(['prvlg','monogram'] as const).map(value=><button key={value} type="button" role="tab" data-design={value} aria-selected={design===value} tabIndex={design===value?0:-1} onClick={()=>setDesign(value)}>{value==='prvlg'?'PRVLG':'Monogram'}</button>)}</div></div>
 }
 
-export function GarmentWorld({ transitioning }: { transitioning: boolean }) {
+export function GarmentWorld({ transitioning, onReturn, transition }: {
+  transitioning: boolean
+  onReturn: () => void
+  transition: (change: () => void) => void
+}) {
   const {origin,destination,emblemSeed}=useJourney()
   const assets: MockupAsset[] = DEFAULT_MOCKUPS
   const selected=useJourney(s=>s.mockupId)
@@ -63,10 +67,10 @@ export function GarmentWorld({ transitioning }: { transitioning: boolean }) {
   },[storyOpen,transitioning])
   const asset=assets.find(item=>item.id===selected)||assets[0]
   if(!origin||!destination)return null
-  if(storyOpen)return <HeritageStory asset={asset} seed={emblemSeed} onBack={()=>{
+  if(storyOpen)return <HeritageStory asset={asset} seed={emblemSeed} onBack={()=>transition(()=>{
     returningFromStory.current=true
     setStoryOpen(false)
-  }}/>
+  })}/>
   const choose=(item:MockupAsset)=>setSelected(item.id)
   const carousel=<MockupCarousel assets={assets} asset={asset} color={color} seed={emblemSeed} onChoose={choose}/>
   return <section className="mockup-studio" aria-label="Your garment mockup studio">
@@ -82,8 +86,8 @@ export function GarmentWorld({ transitioning }: { transitioning: boolean }) {
     <aside className="mockup-change-panel">
       <button type="button" className="mockup-change-button" onClick={()=>choose(assets[(assets.findIndex(item=>item.id===asset.id)+1)%assets.length])}>Change mockup <ArrowRight size={16}/></button>
     </aside>
-    <button ref={storyTrigger} type="button" className="journey-next mockup-story-next" onPointerEnter={preloadStoryGarment} onFocus={preloadStoryGarment} onClick={()=>setStoryOpen(true)}>Read the Heritage Story <ArrowRight aria-hidden="true" size={16}/></button>
-    <GlobeReturn />
+    <button ref={storyTrigger} type="button" className="journey-next mockup-story-next" onPointerEnter={preloadStoryGarment} onFocus={preloadStoryGarment} onClick={()=>transition(()=>setStoryOpen(true))}>Read the Heritage Story <ArrowRight aria-hidden="true" size={16}/></button>
+    <GlobeReturn onReturn={onReturn} />
   </section>
 }
 

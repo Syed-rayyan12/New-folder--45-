@@ -1,0 +1,14 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.panel {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  background: radial-gradient(ellipse at center, #102717, #040a06 70%);
+}

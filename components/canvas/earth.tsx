@@ -41,7 +41,7 @@ export const Earth = memo(function Earth() {
   const mapView = useJourney(s => s.mapView)
   const isMobile = useJourney(s => s.isMobile)
   const reduced = useJourney(s => s.reducedMotion)
-  const [map, glow, landMask] = useLoader(LocalTextureLoader,[`/vendor/ghostcat-earth/earth-${isMobile?2048:4096}.jpg`,'/vendor/ghostcat-earth/glow.png','/textures/earth-specular.jpg'])
+  const [map, glow, landMask] = useLoader(LocalTextureLoader,[`/images/earth/earth-${isMobile?2048:4096}.jpg`,'/images/earth/glow.png','/images/earth/earth-specular.jpg'])
   useEffect(() => {
     for (const texture of [map, landMask]) {
       texture.wrapS = RepeatWrapping

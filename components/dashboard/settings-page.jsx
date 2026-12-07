@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Save, ShieldCheck, Trash2, X } from 'lucide-react'
-import styles from './settings-page.module.css'
+import styles from '@/styles/dashboard/settings-page.module.css'
 import { dashboardRequest } from './dashboard-data'
 
 const EMPTY_PROFILE = { accountEmail:'', email:'', phone:'', language:'' }

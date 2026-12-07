@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, Pencil, Search, Trash2, X } from 'lucide-react'
 import { filterAudience } from './reference-data'
 import { useDashboard, useDashboardSearch } from './dashboard-data'
-import styles from './records.module.css'
+import styles from '@/styles/dashboard/records.module.css'
 
 const unique = (rows, field) => [...new Set(rows.map(row => row[field]))].sort()
 

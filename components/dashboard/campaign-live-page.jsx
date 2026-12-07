@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { dashboardRequest, useDashboardSearch } from './dashboard-data'
-import styles from './workspace-pages.module.css'
+import styles from '@/styles/dashboard/workspace-pages.module.css'
 const EMPTY={total:0,signups:0,completion:0,sources:[],devices:[],campaigns:[],landings:[],daily:[],recent:[],locations:[]}
 function Card({title,children,className=''}) {return <section className={`${styles.card} ${className}`}><header className={styles.cardHead}><h2>{title}</h2></header>{children}</section>}
 export function CampaignPage() {

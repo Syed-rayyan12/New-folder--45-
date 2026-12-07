@@ -1,0 +1,139 @@
+﻿.screen {
+  --accent: var(--map-green, #67f163);
+  --line: #ffffff26;
+  --note-border: 4px solid var(--accent);
+  --heading-copy-gap: 8px;
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  isolation: isolate;
+  container-type: inline-size;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #000;
+  color: #fff;
+  pointer-events: auto;
+}
+
+.paperFolds {
+  position: relative;
+  isolation: isolate;
+}
+
+.paperFolds::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 100cqi;
+  transform: translateX(-50%);
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent, #000a 28%, #000a 72%, transparent),
+    repeating-linear-gradient(
+      128deg,
+      #000 0,
+      #ffffff24 52px,
+      #67f16324 62px,
+      #67f1633d 64px,
+      #67f16317 68px,
+      #67f16306 88px,
+      #000 138px
+    );
+  mask-image: linear-gradient(#0000, #000 14%, #000 86%, #0000);
+}
+
+.nav, .story { width: min(1050px, calc(100% - 2 * clamp(20px, 6vw, 78px))); margin-inline: auto; }
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding-top: 6px;
+  margin-top: clamp(46px, 7vh, 72px);
+  border-bottom: 1px solid var(--line);
+}
+.nav span, .label {
+  color: #ffffffbf;
+  font-size: .7rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.nav span { text-align: right; }
+.label { display: flex; align-items: center; gap: 12px; }
+.label::before { content: ''; width: 22px; height: 1px; background: var(--accent); }
+.hero, .tribe {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(20px, 3.5vw, 42px);
+}
+.hero {
+  padding-block: clamp(54px, 10vw, 115px) clamp(45px, 7vw, 80px);
+}
+.tribe {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+}
+.heroImage {
+  position: relative;
+  min-height: clamp(370px, 44vw, 510px);
+  display: grid;
+  place-items: center;
+}
+.heroImage, .preview { isolation: isolate; overflow: hidden; }
+.garmentImage {
+  position: absolute;
+  inset: 5%;
+  cursor: grab;
+}
+.garmentImage:active { cursor: grabbing; }
+.garmentImage :global(.mockup-3d-viewer) { touch-action: pan-y; }
+.hero h1, .story h2 { font-size: clamp(1.9rem, 4.5vw, 3.65rem); font-weight: 400; line-height: 1.03; letter-spacing: -.135em; }
+.hero h1 { margin-block: .27em var(--heading-copy-gap); }
+.hero h1:focus { outline: none; }
+.story h2 { margin: 0 0 var(--heading-copy-gap); }
+.chapter .label { margin-bottom: 20px; }
+.intro, .chapter p:not(.label), .closing p { color: #ffffffd1; font-size: clamp(.86rem, 1.55vw, 1rem); line-height: 1.8; }
+.chapter {
+  border-top: 1px solid var(--line);
+  padding-block: clamp(38px, 7vw, 80px);
+  scroll-margin-top: 24px;
+}
+.chapter p + p { margin-top: 1.1em; }
+.story .tribe h2 { font-size: clamp(1.55rem, 3.5vw, 2.85rem); }
+.tribe .label { margin-bottom: 12px; }
+.tribe p + p { margin-top: .8em; }
+.chapter p.refrain, .chapter p.callout { width: fit-content; max-width: 100%; margin-top: 26px; padding: 4px 0 4px 16px; border-left: var(--note-border); color: #fff; }
+.chapter p.callout { font-weight: 600; }
+.screen button, .screen a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #fff;
+  font-size: .75rem;
+}
+.screen :is(button, a) svg { color: var(--accent); }
+.screen :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.hero a { margin-top: 22px; padding-inline: 14px; border: 1px solid #ffffff52; }
+.hero a:hover { border-color: #fff; background: #ffffff0d; }
+.closing button { flex: none; justify-content: center; margin-left: auto; padding-inline: 14px; border: 1px solid var(--accent); }
+.closing button:hover { background: #ffffff0d; }
+.figure { margin: 0 0 clamp(36px, 7vw, 72px); }
+.preview {
+  position: relative;
+  height: clamp(280px, 55vw, 520px);
+  display: grid;
+  place-items: center;
+}
+.closing { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 24px; border-top: 1px solid var(--line); padding-block: clamp(42px, 8vw, 98px); }
+@media (max-width: 720px) {
+  .paperFolds::before { opacity: .66; }
+  .hero, .tribe { grid-template-columns: minmax(0, 1fr); }
+  .hero h1, .story h2 { font-size: clamp(1.9rem, 6.4vw, 3.2rem); }
+  .story .tribe h2 { font-size: clamp(1.55rem, 5.2vw, 2.5rem); }
+  .heroImage { min-height: 0; height: clamp(300px, 82vw, 480px); }
+}

@@ -5,7 +5,7 @@ import { ArrowRight, Download } from 'lucide-react'
 import { buildSacredEmblem } from '@/lib/sacred-emblem'
 import { filterCorridors, routeLabel } from './reference-data'
 import { dashboardRequest, useDashboard, useDashboardSearch } from './dashboard-data'
-import styles from './records.module.css'
+import styles from '@/styles/dashboard/records.module.css'
 
 function Emblem({ seed }) {
   const emblem = useMemo(() => seed == null ? null : buildSacredEmblem(seed), [seed])

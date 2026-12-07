@@ -8,7 +8,6 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
 // Textured Mixamo human from the official Three.js skeletal animation example.
 const HUMAN_SOURCES = [
-  '/models/intro-man.glb',
   'https://threejs.org/examples/models/gltf/Soldier.glb',
   'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb',
   'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r180/examples/models/gltf/Soldier.glb',
@@ -92,7 +91,6 @@ export default function IntroFigure({ reduced, onArrive, onUnavailable }: { redu
     let blobUrl: string | null = null
     const controller = new AbortController()
     async function load() {
-      // Prefer an embedded local asset, then race independent public mirrors.
       async function fetchModel(source: string) {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(14000)])
         const response = await fetch(source, { signal })
@@ -102,20 +100,7 @@ export default function IntroFigure({ reduced, onArrive, onUnavailable }: { redu
         return buffer
       }
       try {
-        let buffer: ArrayBuffer
-        try { buffer = await fetchModel(HUMAN_SOURCES[0]) }
-        catch {
-          buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
-            const mirrors = HUMAN_SOURCES.slice(1)
-            let failures = 0
-            mirrors.forEach(source => {
-              fetchModel(source).then(resolve).catch(() => {
-                failures += 1
-                if (failures === mirrors.length) reject(new Error('All human model sources failed'))
-              })
-            })
-          })
-        }
+        const buffer = await Promise.any(HUMAN_SOURCES.map(fetchModel))
         if (cancelled) return
         blobUrl = URL.createObjectURL(new Blob([buffer], { type:'model/gltf-binary' }))
         setModelUrl(blobUrl)

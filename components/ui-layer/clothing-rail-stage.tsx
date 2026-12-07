@@ -23,7 +23,7 @@ const productCategories = {
 };
 
 /** The collection interlude: completed emblem → interactive rail → mockups. */
-export function ClothingRailStage({ onContinue, transitioning }: { onContinue: () => void; transitioning: boolean }) {
+export function ClothingRailStage({ onContinue, onReturn, transitioning }: { onContinue: () => void; onReturn: () => void; transitioning: boolean }) {
   const selectedId=useJourney(s=>s.mockupId);
   const asset=DEFAULT_MOCKUPS.find(item=>item.id===selectedId)??DEFAULT_MOCKUPS[0];
   const host=useRef<HTMLDivElement>(null);
@@ -44,7 +44,7 @@ export function ClothingRailStage({ onContinue, transitioning }: { onContinue: (
     return()=>window.clearTimeout(timer);
   },[asset]);
   return <div ref={host} className="clothing-rail-screen" tabIndex={-1} aria-label="Explore the clothing rail">
-    <GlobeReturn />
+    <GlobeReturn onReturn={onReturn} />
     <ClothingRailHero
       items={RAIL_DEMO_ITEMS}
       productCategories={productCategories}

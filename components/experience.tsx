@@ -16,7 +16,8 @@ import { MusicToggle } from './ui-layer/music-toggle'
 import { GuidedJourney } from './ui-layer/guided-journey'
 import { GarmentWorld } from './ui-layer/garment-world'
 import { preloadGarmentPreview } from './ui-layer/garment-preview'
-import { JourneyCurtain, JourneyNarrative } from './ui-layer/journey-reveal'
+import { JourneyNarrative } from './ui-layer/journey-reveal'
+import { usePageTransitions } from './ui-layer/page-transitions'
 import { GalaxyBackdrop } from './ui-layer/galaxy-backdrop'
 import { FlatWorldMap } from './ui-layer/flat-world-map'
 
@@ -34,8 +35,6 @@ export function Experience() {
   const root=useRef<HTMLElement>(null)
   const switching=useRef(false)
   const [expanded, setExpanded] = useState(false)
-  const [transitionTarget, setTransitionTarget] = useState<'rail' | 'world' | null>(null)
-  const transitioning = transitionTarget !== null
   const expandTrigger = useRef<HTMLButtonElement>(null)
   const expandedView = useRef<HTMLDivElement>(null)
   const [introComplete, setIntroComplete] = useState(false)
@@ -51,16 +50,14 @@ export function Experience() {
   const flat = mapView === 'flat' && !revealed
   const from = origin ? getLocation(origin).name : ''
   const to = destination ? getLocation(destination).name : ''
-  const transitionTo = useCallback((target: 'rail' | 'world') => {
-    if (reducedMotion) setStage(target)
-    else setTransitionTarget(target)
-  }, [reducedMotion, setStage])
+  const journeySplash = emblemReady && from && to ? { origin: from, destination: to, seed: emblemSeed } : undefined
+  const { run, transitioning, overlay } = usePageTransitions(reducedMotion, journeySplash)
+  const transitionTo = useCallback((target: 'q2' | 'rail' | 'world') => {
+    run(() => setStage(target))
+  }, [run, setStage])
   const enterCollection = useCallback(() => transitionTo('rail'), [transitionTo])
   const enterStudio = useCallback(() => transitionTo('world'), [transitionTo])
-  const revealDestination = useCallback(() => {
-    if (transitionTarget) setStage(transitionTarget)
-  }, [setStage, transitionTarget])
-  const endTransition = useCallback(() => setTransitionTarget(null), [])
+  const returnToGlobe = useCallback(() => transitionTo('q2'), [transitionTo])
   useEffect(() => {
     if (stage !== 'reveal' || !emblemReady) return
     preloadGarmentPreview(DEFAULT_MOCKUPS.find(asset => asset.id === mockupId) ?? DEFAULT_MOCKUPS[0])
@@ -140,12 +137,12 @@ export function Experience() {
         {!flat && webgl && <button ref={expandTrigger} type="button" className="globe-expand-button" onClick={() => setExpanded(true)} aria-haspopup="dialog"><Maximize2 size={15}/><span>Expand globe</span></button>}
         </div></div>
       </>}
-      {stage === 'reveal' && emblemReady && !transitioning && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={enterCollection} />}
-      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} />}
-      {onRail && <ClothingRailStage transitioning={transitioning} onContinue={enterStudio} />}
+      {stage === 'reveal' && emblemReady && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={enterCollection} />}
+      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onReturn={returnToGlobe} transition={run} />}
+      {onRail && <ClothingRailStage transitioning={transitioning} onContinue={enterStudio} onReturn={returnToGlobe} />}
       {!revealed && !ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
       {webgl === false && <p className="webgl-notice">3D preview is unavailable on this device. You can still choose your journey coordinates.</p>}
     </div>
-    {transitioning && <JourneyCurtain origin={from} destination={to} seed={emblemSeed} onCovered={revealDestination} onComplete={endTransition} />}
+    {overlay}
   </main>
 }

@@ -1,5 +1,5 @@
 // Adapted from GhostCatcg/3d-earth (MIT, Copyright 2022 GhostCat).
-// License: public/vendor/ghostcat-earth/LICENSE. Radius rescaled from 50 to 2.
+// License: public/images/earth/LICENSE. Radius rescaled from 50 to 2.
 export const techEarthVertex = `
   varying vec2 vUv; varying vec3 vNormal; varying vec3 vp; varying vec3 vPositionNormal;
   void main(){

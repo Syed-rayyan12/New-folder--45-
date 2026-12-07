@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { isLocalApiHost } from '@/lib/local-api'
 import { ChevronDown, Search, X } from 'lucide-react'
 import { DashboardData, DashboardSearch, useDashboard } from './dashboard-data'
-import styles from './main-dashboard.module.css'
+import styles from '@/styles/dashboard/main-dashboard.module.css'
 
 const NAV = ['Overview', 'Corridors', 'Audience', 'Campaign', 'Collection', 'Journal', 'Settings']
 
