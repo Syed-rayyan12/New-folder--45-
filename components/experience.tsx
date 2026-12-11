@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Globe2, Map, RotateCcw, Plus, Minus, Maximize2, X } from 'lucide-react'
+import { ArrowLeft, Globe2, Map, RotateCcw, Plus, Minus, Maximize2, X } from 'lucide-react'
 import { useJourney } from '@/lib/store'
 import { useEnvironment } from '@/lib/use-environment'
 import { BrandIntro } from './ui-layer/brand-intro'
@@ -129,6 +129,7 @@ export function Experience() {
     <MusicToggle enabled={logoDocked}/>
     <div className={`experience-content${introComplete ? ' is-entered' : ''}${inWorld || transferring ? ' is-garment-world' : ''}`} inert={!introComplete || expanded || transitioning} aria-hidden={!introComplete || expanded || transitioning}>
       {!revealed && <>
+        {introComplete && emblemReady && <button type="button" className="personalisation-collection-return map-collection-return" onClick={enterCollection}><ArrowLeft size={15} /> Back to Collection</button>}
 
         {introComplete && <GuidedJourney canReveal={Boolean(webgl && ready)} />}
         <div className="map-top-controls">
@@ -138,7 +139,7 @@ export function Experience() {
         </div></div>
       </>}
       {stage === 'reveal' && emblemReady && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={enterCollection} />}
-      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onReturn={returnToGlobe} transition={run} />}
+      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onBackToCollection={enterCollection} transition={run} />}
       {onRail && <ClothingRailStage transitioning={transitioning} onContinue={enterStudio} onReturn={returnToGlobe} />}
       {!revealed && !ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
       {webgl === false && <p className="webgl-notice">3D preview is unavailable on this device. You can still choose your journey coordinates.</p>}

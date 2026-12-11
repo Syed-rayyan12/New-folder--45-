@@ -102,11 +102,12 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
     return { group, material, size: size as [number, number, number], shoulderOffset, front, back, backMonogram, chest, chestMonogram }
   }, [source, clip])
   const shade=color==='original'||color==='#171b19'?'#090909':color
-  const ink=backDesign==='monogram'?brandMonogramColor:backDesignColor
   const front=useMemo(()=>printTexture(seed,'#ffffff',false,false,printResolution,anisotropy),[seed,printResolution,anisotropy])
   const glow=useMemo(()=>printTexture(seed,'#ffffff',false,true,printResolution,anisotropy),[seed,printResolution,anisotropy])
-  const back=useMemo(()=>printTexture(seed,ink,true,false,printResolution,anisotropy,backDesign==='monogram'?monogramArtwork.image:undefined),[seed,ink,printResolution,anisotropy,backDesign,monogramArtwork])
-  const chest=useMemo(()=>printTexture(seed,backDesign==='prvlg'?brandMonogramColor:backDesignColor,true,false,printResolution,anisotropy,backDesign==='prvlg'?monogramArtwork.image:undefined),[seed,backDesign,brandMonogramColor,backDesignColor,printResolution,anisotropy,monogramArtwork])
+  const logo=useMemo(()=>printTexture(seed,backDesignColor,true,false,printResolution,anisotropy),[seed,backDesignColor,printResolution,anisotropy])
+  const monogram=useMemo(()=>printTexture(seed,brandMonogramColor,true,false,printResolution,anisotropy,monogramArtwork.image),[seed,brandMonogramColor,printResolution,anisotropy,monogramArtwork])
+  const back=backDesign==='monogram'?monogram:logo
+  const chest=backDesign==='monogram'?logo:monogram
   const backGeometry=backDesign==='monogram'?prepared.backMonogram:prepared.back
   const chestGeometry=backDesign==='prvlg'?prepared.chestMonogram:prepared.chest
   useLayoutEffect(()=>{onBounds?.(prepared.size)},[prepared,onBounds])
@@ -137,9 +138,9 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
     invalidate()
   },[luminousInk,invalidate])
   useEffect(()=>{invalidate();return()=>{front.dispose();glow.dispose()}},[front,glow,invalidate])
-  useEffect(()=>()=>back.dispose(),[back])
-  useEffect(()=>{invalidate();return()=>chest.dispose()},[chest,invalidate])
-  useEffect(()=>{invalidate()},[back,invalidate])
+  useEffect(()=>()=>logo.dispose(),[logo])
+  useEffect(()=>()=>monogram.dispose(),[monogram])
+  useEffect(()=>{invalidate()},[back,chest,invalidate])
   useEffect(()=>()=>{prepared.material.dispose()},[prepared])
   return <group position-x={prepared.shoulderOffset}>
     <primitive object={prepared.group} dispose={null}/>

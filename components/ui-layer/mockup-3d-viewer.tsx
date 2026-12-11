@@ -3,7 +3,7 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { MathUtils, PerspectiveCamera, TextureLoader } from 'three'
+import { MathUtils, PerspectiveCamera, Spherical, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { ObjGarment } from '../canvas/obj-garment'
 import type { MockupAsset } from '@/lib/mockups'
@@ -14,16 +14,52 @@ export function preloadMockupModel(src: string) {
   useLoader.preload(TextureLoader, '/images/monogram-globe.png')
 }
 
-function BackDesignView({distance}:{distance:number}) {
-  const design=useJourney(s=>s.backDesign)
-  const previous=useRef(design)
-  const {camera,invalidate}=useThree()
-  useEffect(()=>{
-    if(previous.current===design)return
-    previous.current=design
-    camera.position.set(0,0,-distance);camera.lookAt(0,0,0);invalidate()
-  },[design,camera,distance,invalidate])
-  return null
+function StudioOrbit({ active, distance }: { active: boolean; distance: number }) {
+  const design = useJourney(state => state.backDesign)
+  const reduced = useJourney(state => state.reducedMotion)
+  const previous = useRef(design)
+  const turn = useRef<{ from: Spherical; yaw: number; elapsed: number } | null>(null)
+  const pose = useRef(new Spherical())
+  const { camera, invalidate } = useThree()
+
+  useEffect(() => {
+    const changed = previous.current !== design
+    previous.current = design
+    if (!active) turn.current = null
+    if (!active || !changed) return
+
+    const from = new Spherical().setFromVector3(camera.position)
+    const yaw = Math.atan2(Math.sin(Math.PI - from.theta), Math.cos(Math.PI - from.theta))
+    if (reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      turn.current = null
+      camera.position.set(0, 0, -from.radius)
+      camera.lookAt(0, 0, 0)
+    } else {
+      turn.current = { from, yaw, elapsed: 0 }
+    }
+    invalidate()
+  }, [active, camera, design, invalidate, reduced])
+
+  useFrame((_, delta) => {
+    const motion = turn.current
+    if (!motion) return
+    motion.elapsed += Math.min(delta, .033)
+    const progress = MathUtils.smoothstep(motion.elapsed, 0, .65)
+    pose.current.set(
+      motion.from.radius,
+      MathUtils.lerp(motion.from.phi, Math.PI / 2, progress),
+      motion.from.theta + motion.yaw * progress,
+    )
+    camera.position.setFromSpherical(pose.current)
+    camera.lookAt(0, 0, 0)
+    if (progress < 1) invalidate()
+    else turn.current = null
+  })
+
+  return <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom
+    minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15}
+    enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}
+    onStart={() => { turn.current = null }} />
 }
 
 function HoverCamera({ host, distance, view }: {
@@ -188,10 +224,7 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
           <FirstModelFrame key={`first-frame-${assetId}`} onReady={modelReady}/>
         </Suspense>
         <FitCamera assetId={assetId} reset={reset} bounds={bounds} onFit={setDistance}/>
-        {hoverView ? <HoverCamera host={host} distance={distance} view={hoverView}/> : <>
-          <BackDesignView distance={distance}/>
-          <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15} enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}/>
-        </>}
+        {hoverView ? <HoverCamera host={host} distance={distance} view={hoverView}/> : <StudioOrbit active={active} distance={distance}/>}
       </Canvas>
     </ModelBoundary>
   </div>
