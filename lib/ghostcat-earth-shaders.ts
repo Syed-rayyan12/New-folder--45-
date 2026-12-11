@@ -24,6 +24,22 @@ export const techEarthFragment = `
     base=mix(base,glowColor,rim*.18);
     vec3 surface=texture2D(map,vUv).rgb;
     float detail=max(surface.r,max(surface.g,surface.b));
+    // Longitude samples converge at the poles; average the map detail there to
+    // prevent the equirectangular texture from pulling into a radial streak.
+    float poleBlend=1.-smoothstep(.025,.16,min(vUv.y,1.-vUv.y));
+    if(poleBlend>.001){
+      float polarDetail=0.;
+      // Avoid the nearly black outermost texture row at the exact pole.
+      float polarV=clamp(vUv.y,.06,.94);
+      for(int i=0;i<16;i++){
+        float u=(float(i)+.5)/16.;
+        vec3 polarSurface=texture2D(map,vec2(u,polarV)).rgb;
+        polarDetail+=max(polarSurface.r,max(polarSurface.g,polarSurface.b));
+      }
+      // Keep the polar cap from falling into a dark patch after the longitude average.
+      float averagedPolarDetail=max(polarDetail*.0625,.55);
+      detail=mix(detail,averagedPolarDetail,poleBlend);
+    }
     // Country-map detail has its own color, separate from the atmosphere.
     vec3 greenSurface=mapColor*detail*mix(.45,1.,land);
     gl_FragColor=vec4(base+greenSurface,1.);
