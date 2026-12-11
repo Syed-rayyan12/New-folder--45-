@@ -52,10 +52,11 @@ export function Experience() {
   const to = destination ? getLocation(destination).name : ''
   const journeySplash = emblemReady && from && to ? { origin: from, destination: to, seed: emblemSeed } : undefined
   const { run, transitioning, overlay } = usePageTransitions(reducedMotion, journeySplash)
-  const transitionTo = useCallback((target: 'q2' | 'rail') => {
+  const transitionTo = useCallback((target: 'q2' | 'rail' | 'world') => {
     run(() => setStage(target))
   }, [run, setStage])
   const enterCollection = useCallback(() => transitionTo('rail'), [transitionTo])
+  const enterStudio = useCallback(() => transitionTo('world'), [transitionTo])
   const returnToGlobe = useCallback(() => transitionTo('q2'), [transitionTo])
   useEffect(() => {
     if (stage !== 'reveal' || !emblemReady) return
@@ -138,7 +139,7 @@ export function Experience() {
       </>}
       {stage === 'reveal' && emblemReady && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={enterCollection} />}
       {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onReturn={returnToGlobe} transition={run} />}
-      {onRail && <ClothingRailStage transitioning={transitioning} onReturn={returnToGlobe} />}
+      {onRail && <ClothingRailStage transitioning={transitioning} onContinue={enterStudio} onReturn={returnToGlobe} />}
       {!revealed && !ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
       {webgl === false && <p className="webgl-notice">3D preview is unavailable on this device. You can still choose your journey coordinates.</p>}
     </div>
