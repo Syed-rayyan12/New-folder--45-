@@ -498,6 +498,8 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
 .personalisation-options button small{display:block;margin-top:3px;font-size:10px;color:var(--studio-muted)}
 .personalisation-controls{gap:14px}
 .personalisation-product-summary{display:grid;gap:4px;padding-bottom:13px;border-bottom:1px solid var(--studio-line)}
+.personalisation-editor-heading{margin-bottom:5px;color:var(--studio-muted);font-size:13px;font-weight:500;line-height:1.3}
+.personalisation-editor-heading:focus{outline:none}
 .personalisation-controls h2{font-size:26px;line-height:1.1;letter-spacing:-.04em}
 .personalisation-controls p{font-size:12px;line-height:1.45;color:var(--studio-muted)}
 .personalisation-controls p:empty{display:none}
@@ -508,6 +510,10 @@ html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
 .personalisation-controls .personalisation-option-grid button{padding:7px;font-size:11px}
 .personalisation-controls .personalisation-option-check{width:13px;height:13px}
 .personalisation-buy{border-top:1px solid var(--studio-line);padding-top:15px;font-size:19px}
+.personalisation-basket-action{position:relative;display:grid;place-items:center;width:48px;height:48px;margin-left:auto;border:1px solid var(--studio-accent);border-radius:50%;background:var(--studio-accent);color:#17220e}
+.personalisation-basket-action:hover{background:#e4ffcd}
+.personalisation-basket-action span{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);padding:6px 9px;border-radius:6px;background:#243423;color:#edf5e9;font-size:11px;white-space:nowrap;opacity:0;pointer-events:none}
+.personalisation-basket-action:hover span,.personalisation-basket-action:focus-visible span{opacity:1}
 .personalisation-controls .personalisation-actions button{min-height:44px;padding-inline:8px;border-color:transparent;background:none;font-size:11px;color:var(--studio-muted)}
 .collection-personalised-details{margin-top:5px;color:#b5c2b6;font-size:11px;line-height:1.65}
 .collection-line-placeholder{display:grid;place-items:center;width:64px;height:72px;border-radius:6px;background:#152219;color:#a6b2a2}

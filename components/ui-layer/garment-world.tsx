@@ -132,10 +132,10 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
           <span className="personalisation-progress-label">{label}</span>
         </li>)}
       </ol>
-      <header className="personalisation-heading">
+      {!editing && <header className="personalisation-heading">
         <span>Personalisation · Step {step + 1} of {STEPS.length}</span>
         <h1 ref={heading} tabIndex={-1}>{STEPS[step]}</h1>
-      </header>
+      </header>}
       {!editing ? <div className="personalisation-selection" key={step}>
         {step === 0 && <Options label="Clothing" options={AUDIENCES} value={draft.audience} onChange={audience => setDraft(previous => ({
           ...previous, audience, size: audience === previous.audience ? previous.size : undefined,
@@ -172,6 +172,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
         </div>
         <div className="personalisation-controls">
           <div className="personalisation-product-summary">
+            <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>{STEPS[step]}</h1>
             <h2>{garment.name}</h2>
             <p>{draft.audience} · {draft.style} · {draft.fit} fit · {draft.size} · {personalisationColorName(configuration.data.color)}</p>
           </div>
@@ -188,7 +189,10 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
           </div>
           <div className="personalisation-buy">
             <strong>{formatPrice(garment.priceCents)}</strong>
-            <button type="button" className="collection-primary" onClick={addToBasket}><ShoppingBag size={16} /> Add to basket</button>
+            <button type="button" className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}>
+              <ShoppingBag size={22} strokeWidth={1.65} aria-hidden="true" />
+              <span aria-hidden="true">Add to basket</span>
+            </button>
           </div>
           <p role="status">{notice}</p>
           <div className="personalisation-actions">
