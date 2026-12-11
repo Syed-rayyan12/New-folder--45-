@@ -35,11 +35,10 @@ function StoryGarment({ asset, seed, view = 'front', large = false }: {
   </div>
 }
 
-export function HeritageStory({ asset, seed, onBack, onBackToCollection }: {
+export function HeritageStory({ asset, seed, onBack }: {
   asset: MockupAsset
   seed: number
   onBack: () => void
-  onBackToCollection: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [])
@@ -48,7 +47,7 @@ export function HeritageStory({ asset, seed, onBack, onBackToCollection }: {
     <section className={styles.screen} aria-labelledby="heritage-story-title">
       <nav className={styles.nav} aria-label="Story navigation">
         <button type="button" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Back to your mockup</button>
-        <button type="button" onClick={onBackToCollection}><ArrowLeft size={16} aria-hidden="true" /> Back to Collection</button>
+        <span>PRVLG HERITAGE</span>
       </nav>
 
       <article className={styles.story}>
