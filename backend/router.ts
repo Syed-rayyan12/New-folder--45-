@@ -8,10 +8,11 @@ import { journalRoutes } from '@/backend/modules/journal/journal.route'
 import { overviewRoutes } from '@/backend/modules/overview/overview.route'
 import { settingsRoutes } from '@/backend/modules/settings/settings.route'
 import { visitRoutes } from '@/backend/modules/visits/visits.route'
+import { storeRoutes } from '@/backend/modules/store/store.route'
 
 const routes = Object.entries<Handler>({
   ...audienceRoutes, ...campaignRoutes, ...corridorRoutes, ...journeyRoutes,
-  ...journalRoutes, ...overviewRoutes, ...settingsRoutes, ...visitRoutes,
+  ...journalRoutes, ...overviewRoutes, ...settingsRoutes, ...visitRoutes, ...storeRoutes,
 })
 
 async function dispatch(request: Request, context: { params: Promise<{ segments: string[] }> }) {

@@ -67,3 +67,73 @@ model DashboardSettings {
   phone        String @default("")
   language     String @default("")
 }
+
+enum Collection {
+  CUSTOM
+  DARK_SEED
+}
+
+model Product {
+  id          String @id @default(uuid())
+  collection  Collection
+  sku         String @unique
+  name        String
+  description String
+  image       String
+  garment     String?
+  priceCents  Int
+  stock       Int
+  published   Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lines       OrderLine[]
+  @@index([collection, published])
+}
+
+model Customer {
+  id     String @id @default(uuid())
+  email  String @unique
+  orders StoreOrder[]
+}
+
+model StoreOrder {
+  id          String @id @default(uuid())
+  checkoutId  String
+  collection  Collection
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  name        String
+  phone       String
+  address     String
+  status      String @default("Pending")
+  paid        Boolean @default(false)
+  tracking    String @default("")
+  totalCents  Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lines       OrderLine[]
+  @@unique([checkoutId, collection])
+  @@index([collection, createdAt])
+}
+
+model OrderLine {
+  id            String @id @default(uuid())
+  orderId       String
+  order         StoreOrder @relation(fields: [orderId], references: [id])
+  productId     String
+  product       Product @relation(fields: [productId], references: [id])
+  name          String
+  sku           String
+  priceCents    Int
+  quantity      Int
+  configuration Json?
+}
+
+model StoreActivity {
+  id         String @id @default(uuid())
+  collection Collection
+  action     String
+  reference  String
+  createdAt  DateTime @default(now())
+  @@index([collection, createdAt])
+}

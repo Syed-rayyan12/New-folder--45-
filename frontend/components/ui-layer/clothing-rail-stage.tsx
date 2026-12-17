@@ -13,6 +13,7 @@ import { preloadGarmentPreview } from "./garment-preview";
 /** The collection interlude: completed emblem → interactive rail → mockups. */
 export function ClothingRailStage({ onContinue, onReturn, transitioning }: { onContinue: () => void; onReturn: () => void; transitioning: boolean }) {
   const products = useCommerce(state => state.products);
+  const loaded = useCommerce(state => state.loaded);
   const categories = useCommerce(state => state.categories);
   const selectedId=useJourney(s=>s.mockupId);
   const asset=DEFAULT_MOCKUPS.find(item=>item.id===selectedId)??DEFAULT_MOCKUPS[0];
@@ -36,20 +37,23 @@ export function ClothingRailStage({ onContinue, onReturn, transitioning }: { onC
   return <div ref={host} className="clothing-rail-screen" data-entrance-pending={transitioning || undefined} tabIndex={-1} aria-label="Explore the clothing rail">
     <CollectionCart />
     <GlobeReturn onReturn={onReturn} />
-    <ClothingRailHero
+    {products.length ? <ClothingRailHero
+      key={products.map(p=>p.id).join(',')}
       items={products}
       productCategories={categories}
-      centerFaceControls
       entrancePending={transitioning}
       slideInDetails
       detailAction={<CartButton />}
       renderPurchase={(item, getSource) => <ProductPurchase key={item.id} id={item.id} getSource={getSource} />}
       hanger="none"
-      eyebrow="YOUR EMBLEM IS READY · EXPLORE THE COLLECTION"
-      heading="Find the piece that carries your story."
-      caption="Open the center piece to explore its details and browse categories."
-      availableIndex={Math.floor(products.length / 2)}
+      eyebrow="DARK SEED · READY TO WEAR"
+      heading="Dark Seed"
+      caption="Choose a piece or continue to customise your own."
       action={<button type="button" className="journey-next rail-continue" onClick={finish}>Continue to personalisation <ArrowRight aria-hidden="true" size={16}/></button>}
-    />
+    /> : <div style={{position:'absolute',inset:0,display:'grid',placeContent:'center',gap:24,textAlign:'center'}}>
+      <h2>Dark Seed</h2>
+      <p>{loaded ? 'No pieces available yet.' : 'Loading collection…'}</p>
+      <button className="collection-primary" onClick={finish}>Continue to personalisation</button>
+    </div>}
   </div>;
 }

@@ -1,0 +1,18 @@
+.page{padding:clamp(16px,4vw,56px);color:#dbe4dc;overflow-wrap:anywhere}
+.page header,.page header div,.tabs,.item{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.page header{justify-content:space-between;margin-bottom:24px}
+.page h1,.page h2{letter-spacing:.12em;text-transform:uppercase;font-weight:500}
+.page h1{font-size:22px}.page h2{margin:28px 0 12px}
+.page button,.page select,.page input,.page textarea{background:#101612;color:#e2ebe4;border:1px solid #36453b;border-radius:6px;padding:10px 14px;min-width:0;font:inherit}
+.page button,.page summary{cursor:pointer}.page button:hover,.page button[aria-pressed=true]{border-color:#83ed85;color:#83ed85}
+.page button.primary{background:#83ed85;color:#08220e}.page button:disabled{opacity:.6}
+.metrics,.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:12px;margin:24px 0}
+.metrics div,.form,.page details{padding:18px;border:1px solid #26322a;background:#0b100c;border-radius:10px}
+.metrics div,.page small,.page th,.form label{color:#a2afa5;font-size:11px}
+.metrics strong{display:block;color:#e8f0e7;font-size:21px;margin-top:10px;font-weight:400}
+.form{align-items:end}.form h2{grid-column:1/-1;margin:0}.form label{display:grid;gap:6px}
+.scroll{overflow:auto}.page table{width:100%;text-align:left;white-space:nowrap}
+.page td,.page th,.page section{border-bottom:1px solid #243028;padding:14px 10px}
+.page img{width:48px;height:56px;object-fit:contain;background:#202820;border-radius:4px}
+.page small{display:block;margin-top:5px}.page details{margin-top:12px}.page p{margin:14px 0}.page [role=alert]{color:#ffae95}
+.page summary strong{color:#98e898}

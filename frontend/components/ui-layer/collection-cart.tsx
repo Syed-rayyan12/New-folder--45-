@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { formatPrice, MAX_CART_QUANTITY, useCommerce } from "@/lib/commerce-store";
 import { personalisationColorName, PERSONALISED_GARMENTS, type Personalisation } from "@/lib/personalisation";
-import { wooCheckoutUrl } from "@/lib/woo-checkout";
+import { loadCatalog, track } from "@/lib/commerce-store";
+import { StoreCheckout } from "./store-checkout";
 
 function Quantity({ value, min = 1, max = MAX_CART_QUANTITY, label, onChange }: {
   value: number;
@@ -52,7 +53,19 @@ export function ProductPurchase({ id, getSource }: { id: string; getSource: () =
   const inCart = useCommerce(state => state.quantities[id] ?? 0);
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
-  const remaining = MAX_CART_QUANTITY - inCart;
+  useEffect(()=>{
+    const tile = document.getElementById('item-'+id);
+    if (!tile) { track(id,"Viewed"); return; }
+    const observer = new IntersectionObserver(entries=>{
+      if (entries.some(entry=>entry.isIntersecting)) {
+        track(id,"Viewed");
+        observer.disconnect();
+      }
+    },{threshold:0.25});
+    observer.observe(tile);
+    return ()=>observer.disconnect();
+  },[id]);
+  const remaining = Math.max(0,Math.min(product?.stock ?? 0,MAX_CART_QUANTITY) - inCart);
   const selected = Math.min(quantity, Math.max(1, remaining));
   if (!product) return null;
 
@@ -64,7 +77,7 @@ export function ProductPurchase({ id, getSource }: { id: string; getSource: () =
     try {
       await flyToCart(getSource(), trigger?.getBoundingClientRect(), added);
     } finally {
-      if (document.querySelector(".clothing-rail-screen")) useCommerce.getState().setDrawerOpen(true);
+      useCommerce.getState().setDrawerOpen(true);
       setAdding(false);
     }
   }
@@ -77,7 +90,7 @@ export function ProductPurchase({ id, getSource }: { id: string; getSource: () =
     <div className="collection-purchase-controls">
       {remaining > 0 && <Quantity label="quantity" value={selected} max={remaining} onChange={setQuantity} />}
       <button type="button" className="collection-primary" disabled={adding || remaining === 0} onClick={() => void addToCart()}>
-        <ShoppingBag size={16} />{adding ? "Adding…" : remaining ? "Add to cart" : "Cart limit reached"}
+        <ShoppingBag size={16} />{adding ? "Adding…" : remaining ? "Add to cart" : "No more stock"}
       </button>
     </div>
   </div>;
@@ -86,24 +99,26 @@ export function ProductPurchase({ id, getSource }: { id: string; getSource: () =
 function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const { products, categories, quantities, personalised, setQuantity, setPersonalisedQuantity, add, setDrawerOpen } = useCommerce();
+  const [checkout,setCheckout] = useState(false);
+  const { catalog, products, categories, quantities, personalised, setQuantity, setPersonalisedQuantity, add, setDrawerOpen } = useCommerce();
   const regular = products.filter(product => quantities[product.id] > 0);
   const custom = Object.entries(personalised);
-  const lines: { id: string; name: string; image?: string; priceCents: number; quantity: number; configuration?: Personalisation }[] = [
-    ...regular.map(product => ({ ...product, quantity: quantities[product.id] })),
-    ...custom.map(([id, { configuration, quantity }]) => {
+  const lines: { productId:string; id: string; name: string; image?: string; priceCents: number; quantity: number; configuration?: Personalisation }[] = [
+    ...regular.map(product => ({ ...product, productId:product.id, quantity: quantities[product.id] })),
+    ...custom.map(([id, { configuration, quantity, productId }]) => {
       const garment = PERSONALISED_GARMENTS[configuration.garment];
-      return { id, name: `Personalised ${garment.name}`, image: garment.asset?.src, priceCents: garment.priceCents, configuration, quantity };
+      const item = catalog.find(p=>p.id===productId);
+      return { id, productId, name: item?.name ?? garment.name+" (unavailable)", image: garment.asset?.src, priceCents: item?.priceCents ?? 0, configuration, quantity };
     }),
   ];
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const subtotal = lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
-  const checkout = custom.length ? null : wooCheckoutUrl(quantities);
+  const overStock = lines.some(line=>lines.filter(l=>l.productId===line.productId).reduce((n,l)=>n+l.quantity,0) > (catalog.find(p=>p.id===line.productId)?.stock ?? 0));
   const related = Object.entries(categories)
     .map(([name, ids]) => ({
       name,
       matchesCart: lines.some(product => ids.includes(product.id)),
-      products: products.filter(product => ids.includes(product.id) && !quantities[product.id]),
+      products: products.filter(product => ids.includes(product.id) && product.stock > 0 && !quantities[product.id]),
     }))
     .filter(category => category.products.length > 0)
     .sort((a, b) => Number(b.matchesCart) - Number(a.matchesCart))
@@ -128,6 +143,7 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
         <button type="button" aria-label="Close cart" onClick={() => setDrawerOpen(false)}><X size={19} /></button>
       </header>
       <div className="collection-sheet-body">
+        {checkout ? <StoreCheckout back={()=>setCheckout(false)} lines={lines.map(({productId,quantity,priceCents,configuration})=>({productId,quantity,priceCents,configuration}))}/> : <>
         {lines.length ? <ul className="collection-lines">{lines.map(product => <li key={product.id}>
           {product.image ? <img src={product.image} alt="" /> : <span className="collection-line-placeholder"><ShoppingBag aria-hidden="true" size={22} /></span>}
           <div className="collection-line-details">
@@ -150,17 +166,21 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
             <button type="button" aria-label={`Add ${product.name} to cart`} onClick={() => add(product.id, 1)}><Plus size={17} /></button>
           </li>)}</ul></div>)}
         </section>}
+        </>}
       </div>
-      <footer>
+      {!checkout && <footer>
         <div><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div>
         {onPersonaliseAnother && <button type="button" className="collection-primary" onClick={() => {
           setDrawerOpen(false);
           onPersonaliseAnother();
         }}>Personalise another garment</button>}
-        {checkout ? <a className="collection-primary" href={checkout}>Checkout <ArrowUpRight size={16} /></a> :
-          <button type="button" className="collection-primary" disabled>Checkout</button>}
-        {lines.length > 0 && !checkout && <p>{custom.length ? "Checkout for personalised garments is not available yet." : "Checkout is currently unavailable for this cart."}</p>}
-      </footer>
+        <button type="button" className="collection-primary" disabled={overStock || !lines.length} onClick={()=>{
+          for(const id of new Map(lines.map(l=>[Boolean(l.configuration),l.productId])).values()) track(id,"Checkout started");
+          setCheckout(true);
+          dialog.current?.querySelector(".collection-sheet-body")?.scrollTo(0,0);
+        }}>Checkout <ArrowUpRight size={16}/></button>
+        {overStock && <p>Some quantities exceed available stock. Reduce or remove those items.</p>}
+      </footer>}
     </div>
   </dialog>, document.body);
 }
@@ -189,12 +209,19 @@ export function CartButton() {
 export function CollectionCart({ onPersonaliseAnother }: { onPersonaliseAnother?: () => void } = {}) {
   const drawerOpen = useCommerce(state => state.drawerOpen);
   const setDrawerOpen = useCommerce(state => state.setDrawerOpen);
+  const [failed,fail] = useState(false);
+  function refresh(){
+    fail(false);
+    void loadCatalog().catch(()=>fail(true));
+  }
   useEffect(() => {
+    refresh();
     if (!useCommerce.persist.hasHydrated()) void useCommerce.persist.rehydrate();
     return () => setDrawerOpen(false);
   }, [setDrawerOpen]);
 
   return <>
+    {failed && <button style={{position:"fixed",top:90,right:25,zIndex:99}} onClick={refresh}>Retry loading store</button>}
     <CartButton />
     {drawerOpen && <CartDrawer onPersonaliseAnother={onPersonaliseAnother} />}
   </>;

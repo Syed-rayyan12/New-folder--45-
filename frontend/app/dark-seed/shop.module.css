@@ -1,0 +1,13 @@
+.shop{position:fixed;inset:0;overflow:auto;background:#090d0b;color:#eef3ee;padding:0 5vw 8vh}
+.shop header{display:flex;align-items:center;gap:22px;padding:25px 0;border-bottom:1px solid #2f3832}
+.shop header a:first-child{margin-right:auto;letter-spacing:.26em;font-weight:600}
+.shop header a:nth-child(2){font-size:13px}
+.shop header :global(.collection-cart-trigger){position:relative;top:auto;right:auto}
+.shop h1{font-size:clamp(52px,8vw,112px);letter-spacing:-.055em;line-height:1.1;margin-top:6vh}
+.shop p,.shop small{color:#b5c1b7;font-size:14px;line-height:1.6;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:48px 24px;margin-top:48px}
+.grid article{display:flex;flex-direction:column}
+.grid img{background:radial-gradient(ellipse,#444e47,#1a211c);width:100%;aspect-ratio:4/5;object-fit:contain;padding:6%}
+.grid h2{font-size:22px;margin-top:18px}
+.grid small{margin:6px 0;font:11px monospace}
+.grid article>div{margin-top:auto}

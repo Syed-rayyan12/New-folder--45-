@@ -6,7 +6,7 @@ import { ChevronDown, Search, X } from 'lucide-react'
 import { DashboardData, DashboardSearch, useDashboard } from './dashboard-data'
 import styles from '@/styles/dashboard/main-dashboard.module.css'
 
-const NAV = ['Overview', 'Corridors', 'Audience', 'Campaign', 'Collection', 'Journal', 'Settings']
+const NAV = ['Overview', 'Corridors', 'Audience', 'Campaign', 'Collection', 'Orders', 'Analytics', 'Journal', 'Settings']
 
 export function MainDashboard(props) { return <DashboardData activePage={props.activePage}><DashboardContent {...props}/></DashboardData> }
 
@@ -30,7 +30,7 @@ function DashboardContent({ children, activePage = 'Overview' }) {
   const route = corridors.find(item => item.id === selected)
   const signals = SIGNALS.filter(([text]) => text.toLowerCase().includes(search))
   const navigate = (name) => {
-    const routes = { Overview:'/main-dashboard', Corridors:'/main-dashboard/corridors', Audience:'/main-dashboard/audience', Campaign:'/main-dashboard/campaign', Collection:'/main-dashboard/collection', Journal:'/main-dashboard/journal', Settings:'/main-dashboard/settings' }
+    const routes = Object.fromEntries(NAV.map(page => [page, page === 'Overview' ? '/main-dashboard' : '/main-dashboard/' + page.toLowerCase()]))
     if (routes[name]) { setActive(name); setDrawer(null); router.push(routes[name]); return }
     setActive(name); setDrawer(name)
   }

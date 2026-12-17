@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ShoppingBag } from 'lucide-react'
 import { DEFAULT_MOCKUPS, GARMENT_COLORS } from '@/lib/mockups'
 import { useJourney } from '@/lib/store'
-import { formatPrice, useCommerce } from '@/lib/commerce-store'
+import { formatPrice, track, useCommerce } from '@/lib/commerce-store'
 import {
   ADULT_SIZES, AUDIENCES, CHILD_SIZES, FITS, GARMENT_TYPES, PERSONALISED_GARMENTS,
   personalisationColorName, personalisationSchema, type Personalisation,
@@ -69,6 +69,10 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
   const storyTrigger = useRef<HTMLButtonElement>(null)
   const returningFromStory = useRef(false)
   const garment = draft.garment ? PERSONALISED_GARMENTS[draft.garment] : null
+  const catalog = useCommerce(state => state.catalog)
+  const options = catalog.filter(p => p.collection === 'CUSTOM' && p.garment === draft.garment)
+  const [variant, selectVariant] = useState('')
+  const selected = options.find(p => p.id === variant) ?? options[0]
   const currentColor = { emblem: monogramColor, logo: backDesignColor, monogram: brandMonogramColor }[colorTarget]
   const setInk = { emblem: setMonogramColor, logo: setBackDesignColor, monogram: setBrandMonogramColor }[colorTarget]
 
@@ -84,6 +88,9 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
     emblemSeed, emblemColor: monogramColor, backDesign, logoColor: backDesignColor, monogramColor: brandMonogramColor,
   })
   const editing = step === 5 && configuration.success && garment?.asset != null
+  useEffect(() => {
+    if (editing && selected) track(selected.id,'Viewed')
+  }, [editing,selected?.id])
   const canContinue = [draft.audience, draft.garment, draft.style && draft.fit, draft.size, draft.color][step]
 
   const continueToNextStep = () => {
@@ -108,7 +115,8 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
   const addToBasket = () => {
     if (!configuration.success) return
     const basket = useCommerce.getState()
-    if (!basket.addPersonalised(configuration.data)) {
+    if (!selected || !selected.stock) return
+    if (!basket.addPersonalised(configuration.data, selected.id)) {
       setNotice('This configuration has reached the basket quantity limit.')
       return
     }
@@ -173,7 +181,11 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
         <div className="personalisation-controls">
           <div className="personalisation-product-summary">
             <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>{STEPS[step]}</h1>
-            <h2>{garment.name}</h2>
+            <h2>{selected?.name ?? garment.name}</h2>
+            {options.length > 1 && <select aria-label="Custom product" value={selected?.id} onChange={e=>selectVariant(e.target.value)}>
+              {options.map(p=><option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}
+            </select>}
+            {selected && <p>{selected.description}</p>}
             <p>{draft.audience} · {draft.style} · {draft.fit} fit · {draft.size} · {personalisationColorName(configuration.data.color)}</p>
           </div>
           <BackDesignTabs />
@@ -188,8 +200,8 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
             {colorTarget !== 'emblem' && <button type="button" className="mockup-match-emblem" onClick={() => setInk(monogramColor)}>Match emblem colour</button>}
           </div>
           <div className="personalisation-buy">
-            <strong>{formatPrice(garment.priceCents)}</strong>
-            <button type="button" className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}>
+            <strong>{selected?.stock ? formatPrice(selected.priceCents) : 'Unavailable'}</strong>
+            <button type="button" disabled={!selected?.stock} className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}>
               <ShoppingBag size={22} strokeWidth={1.65} aria-hidden="true" />
               <span aria-hidden="true">Add to basket</span>
             </button>
