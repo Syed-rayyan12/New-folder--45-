@@ -77,7 +77,20 @@ const placeOrder: Handler = async request => {
         throw new HttpError(400, 'Invalid garment selection.')
       }
       const group = groups.get(product.collection) ?? []
-      group.push({ productId, quantity, priceCents, configuration, name: product.name, sku: product.sku })
+      const item = { productId, quantity, priceCents, name: product.name, sku: product.sku }
+      if (configuration) {
+        const { journeyId, visitId, ...artwork } = configuration
+        const journey = await tx.journey.findFirst({
+          where: { id:journeyId, visitId, profile:{is:{removedAt:null}} },
+          select: { mark:true },
+        })
+        if (!journey?.mark || !/^PRVLG-[0-9A-F]{8}$/.test(journey.mark)) {
+          throw new HttpError(409,'Save your journey and generated emblem before ordering.')
+        }
+        group.push({ ...item, journeyId, configuration: {
+          ...artwork, emblemSeed:parseInt(journey.mark.slice(6),16),
+        } })
+      } else group.push(item)
       groups.set(product.collection, group)
     }
     for (const [collection, items] of groups) {
@@ -106,6 +119,14 @@ const updateOrder: Handler = async (request, [id]) => {
     if (data.status === 'Cancelled' && data.paid) throw new HttpError(400, 'Resolve payment before cancellation.')
     const result = await tx.storeOrder.updateMany({ where: { id, updatedAt }, data })
     if (!result.count) throw conflict()
+    if (old.collection === 'CUSTOM' && old.status === 'Pending' && data.status === 'Processing') {
+      for (const line of old.lines) {
+        if (!line.journeyId) throw new HttpError(409,'This item has no linked journey.')
+        const journey = await tx.journey.findUniqueOrThrow({where:{id:line.journeyId}})
+        if (!journey.finalSeed) throw new HttpError(409,'Assign a final emblem to each journey before production.')
+        await tx.orderLine.update({where:{id:line.id},data:{printSeed:journey.finalSeed}})
+      }
+    }
     if (old.status !== 'Cancelled' && data.status === 'Cancelled') {
       for (const line of old.lines) {
         await tx.product.update({ where: { id: line.productId }, data: { stock: { increment: line.quantity } } })
@@ -125,7 +146,9 @@ const dashboard: Handler = async (request, [key]) => {
   const since = days ? { createdAt: { gte: new Date(Date.now() - days * 86400000) } } : {}
   const [products, orders, activity, counts] = await Promise.all([
     db.product.findMany({ where, orderBy: { createdAt: 'desc' } }),
-    db.storeOrder.findMany({ where: { ...where, ...since }, include: { customer: true, lines: true }, orderBy: { createdAt: 'desc' } }),
+    db.storeOrder.findMany({ where: { ...where, ...since }, include: { customer: true, lines: {
+      include:{journey:{select:{origin:true,destination:true,finalSeed:true,mark:true}}},
+    } }, orderBy: { createdAt: 'desc' } }),
     db.storeActivity.findMany({ where: { ...where, ...since }, orderBy: { createdAt: 'desc' }, take: 200 }),
     db.storeActivity.groupBy({ by: ['action'], where: { ...where, ...since }, _count: true }),
   ])

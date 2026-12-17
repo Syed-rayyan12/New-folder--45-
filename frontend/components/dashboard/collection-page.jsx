@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { EmblemArt } from '../emblem-art'
 import { dashboardRequest, useDashboardSearch } from './dashboard-data'
 import { formatPrice as money } from '@/lib/commerce-store'
 import s from '@/styles/dashboard/store.module.css'
@@ -47,21 +48,33 @@ function Products({ rows, orders, edit }) {
       <td><button onClick={()=>edit(p)}>Edit</button></td></tr>)}</tbody></table></div>
 }
 
+function ShoulderPrint({ line }) {
+  const seed = line.printSeed ?? line.journey?.finalSeed
+  return <div>
+    <p>{line.journey?.origin?.name} to {line.journey?.destination?.name} / Generated {line.journey?.mark}</p>
+    {seed && <EmblemArt seed={-seed} ink={line.configuration.emblemColor} download={Boolean(line.printSeed)}/>}
+    <p>Right shoulder - {line.printSeed ? 'Locked #'+seed : seed ? 'Assigned #'+seed : 'Awaiting assignment'}</p>
+    {!line.printSeed && line.journeyId && <a href={'/main-dashboard/emblems?journey='+line.journeyId}>Choose final emblem</a>}
+  </div>
+}
+
 function Orders({ rows, save, busy }) {
   return rows.map(o=><details key={o.id+o.updatedAt}>
     <summary><strong>{o.name}</strong> · {money(o.totalCents)} · {o.status} · {o.paid?'Paid':'Unpaid'} · {date(o.createdAt)}
       <small>Order {o.id} · Customer {o.customerId}</small></summary>
+    {o.status==='Pending' && o.lines.some(l=>l.configuration&&!l.journey?.finalSeed) && <p>Production on hold until every custom item has a final emblem.</p>}
     <p>{o.customer.email} · {o.phone}</p><p>{o.address}</p>
     {o.lines.map(l=><section key={l.id}><b>{l.quantity} × {l.name} · {money(l.priceCents)} each</b>
       <small>SKU {l.sku} · Product {l.productId}</small>
-      {l.configuration && <p>{Object.entries(l.configuration).map(([key,value])=>key+' = '+value).join(' · ')}</p>}
+      {l.configuration && <ShoulderPrint line={l}/>}
+      {l.configuration && <p>{Object.entries(l.configuration).filter(([key])=>key!=='emblemSeed').map(([key,value])=>key+' = '+value).join(' · ')}</p>}
     </section>)}
     <form className={s.form} onSubmit={e=>{
       e.preventDefault()
       const fields = Object.fromEntries(new FormData(e.currentTarget))
       save('orders',o,{ ...fields, paid: !!fields.paid })
     }}>
-      <label>Status<select name="status" defaultValue={o.status}>{[o.status,...next[o.status]].map(t=><option key={t}>{t}</option>)}</select></label>
+      <label>Status<select name="status" defaultValue={o.status}>{[o.status,...next[o.status]].map(t=><option key={t} disabled={t==='Processing' && o.status==='Pending' && o.lines.some(l=>l.configuration&&!l.journey?.finalSeed)}>{t}</option>)}</select></label>
       <label>Tracking reference<input name="tracking" defaultValue={o.tracking}/></label>
       <label><span><input name="paid" type="checkbox" defaultChecked={o.paid}/> Payment received</span></label>
       <button disabled={busy} className={s.primary}>Update order</button>

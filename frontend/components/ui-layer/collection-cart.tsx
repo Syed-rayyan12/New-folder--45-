@@ -6,6 +6,8 @@ import { ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { formatPrice, MAX_CART_QUANTITY, useCommerce } from "@/lib/commerce-store";
 import { personalisationColorName, PERSONALISED_GARMENTS, type Personalisation } from "@/lib/personalisation";
 import { loadCatalog, track } from "@/lib/commerce-store";
+import { useFinalEmblem } from "./use-final-emblem";
+import { EmblemArt } from "../emblem-art";
 import { StoreCheckout } from "./store-checkout";
 
 function Quantity({ value, min = 1, max = MAX_CART_QUANTITY, label, onChange }: {
@@ -186,8 +188,11 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
 }
 
 function PersonalisedDetails({ configuration }: { configuration: Personalisation }) {
+  const assignment = useFinalEmblem(configuration.journeyId,configuration.visitId);
   const { audience, style, fit, size, color, backDesign, emblemColor, logoColor, monogramColor } = configuration;
   return <div className="collection-personalised-details">
+    <EmblemArt seed={assignment?.seed ? -assignment.seed : configuration.emblemSeed} ink={configuration.emblemColor} size={60}/>
+    <p>Right shoulder - {assignment?.seed ? 'Final #'+assignment.seed : 'Preview - Final design selected before production'}</p>
     <p>{audience} · {style} · {fit} fit · {size} · {personalisationColorName(color)}</p>
     <p>Back design: {backDesign === "prvlg" ? "PRVLG" : "Monogram"}</p>
     <p>Emblem {emblemColor.toUpperCase()} · Logo {logoColor.toUpperCase()} · Monogram {monogramColor.toUpperCase()}</p>

@@ -3,6 +3,7 @@ import type { ClientCoordinates } from './client-location'
 import type { ClientLocationSource, ClientProfile } from './client-profile'
 
 let visit: { id: string; source: string; device: string; campaign: string | null; landing: string } | undefined
+export const currentVisitId = () => visit?.id
 let visitSaved: Promise<unknown> | undefined
 let tail: Promise<unknown> = Promise.resolve()
 
@@ -83,8 +84,8 @@ export const saveJourneyPlaces = (id: string, origin: LocationId, destination: L
 export const saveWishlist = (id: string, origin: LocationId, destination: LocationId, profile: ClientProfile, locationSource: ClientLocationSource, consent: boolean) =>
   enqueue(async () => {
     await writeJourney(id, origin, destination)
-    return put('journeys/' + id + '/wishlist', { ...profile, locationSource, consent })
+    return put('journeys/' + id + '/wishlist', { ...profile, locationSource, consent, visitId:visit!.id })
   })
 
 export const saveJourneyMark = (id: string, mark: string) =>
-  enqueue(() => put('journeys/' + id + '/mark', { mark }))
+  enqueue(() => put('journeys/' + id + '/mark', { mark, visitId:visit!.id }))

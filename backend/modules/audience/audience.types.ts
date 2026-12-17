@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { clientProfileSchema } from '@/lib/client-profile'
 
 export const wishlistInput = clientProfileSchema.extend({
+  visitId: z.uuid(),
   locationSource: z.enum(['geolocation', 'manual']),
   consent: z.boolean().default(false),
 })

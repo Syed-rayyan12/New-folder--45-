@@ -15,6 +15,8 @@ export const PERSONALISED_GARMENTS = {
 
 const ink = z.string().regex(/^#[0-9a-f]{6}$/i).transform(value => value.toLowerCase())
 export const personalisationSchema = z.object({
+  journeyId: z.uuid(),
+  visitId: z.uuid(),
   audience: z.enum(AUDIENCES),
   garment: z.enum(GARMENT_TYPES),
   style: z.string(),

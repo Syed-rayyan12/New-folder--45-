@@ -5,6 +5,8 @@ import type { JourneyInput } from './journeys.types'
 
 export const saveJourney = (id: string, input: JourneyInput) => db.$transaction(async tx => {
   const { visitId, origin, destination } = input
+  const existing = await tx.journey.findUnique({where:{id,visitId},select:{profile:{select:{id:true}},origin:true,destination:true}})
+  if (existing?.profile) return { id, visitId, origin:existing.origin, destination:existing.destination }
   const places = { origin, destination: destination ?? Prisma.DbNull }
   const journey = await tx.journey.upsert({
     where: { id, visitId },
@@ -21,9 +23,9 @@ export const saveJourney = (id: string, input: JourneyInput) => db.$transaction(
   return journey
 })
 
-export const saveMark = (id: string, mark: string) => db.$transaction(async tx => {
+export const saveMark = (id: string, mark: string, visitId:string) => db.$transaction(async tx => {
   const journey = await tx.journey.findUnique({
-    where: { id }, select: { destination: true, profile: { select: { id: true } } },
+    where: { id, visitId }, select: { destination: true, profile: { select: { id: true } } },
   })
   if (!journey?.destination || !journey.profile) throw new HttpError(409, 'Save both places and the wishlist form before saving a mark.')
   await tx.journey.updateMany({ where: { id, completedAt: null }, data: { completedAt: new Date() } })

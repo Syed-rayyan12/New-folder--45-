@@ -11,9 +11,13 @@ export const SACRED_FAMILIES = [
   'Torus Rosette', 'Sun Wheel', 'Hexagonal Honeycomb', 'Harmonic Labyrinth',
 ] as const
 
+export const PRINT_FAMILIES = [...SACRED_FAMILIES, 'Compass Rose', 'Twin Orbits',
+  'Woven Octagon', 'Lotus Crown', 'Seven Point Seal', 'Vortex'] as const
+
 /** Seeded circles, star polygons, mandalas and geometric lattices. */
 export function buildSacredEmblem(seed: number) {
-  const family = (seed >>> 0) % SACRED_FAMILIES.length
+  // Negative seeds reserve the curated library without remapping generated marks.
+  const family = seed < 0 ? (-seed-1) % PRINT_FAMILIES.length : (seed >>> 0) % SACRED_FAMILIES.length
   const random = mulberry32(seed)
   const rotation = random() * Math.PI * 2
   const strokes: SacredStroke[] = []
@@ -87,12 +91,38 @@ export function buildSacredEmblem(seed: number) {
     const centers=[[0,0],...ring(.78)]
     centers.forEach(([x,y],i)=>outline(polygon(6,.44).map(([a,b])=>[a+x,b+y]),.1+i*.3))
     circle(0,0,1.35,3,.016)
-  } else {
+  } else if (family === 23) {
     for(let layer=0;layer<6;layer++){
       const vertices=polygon(12,.3+layer*.2,layer%2*Math.PI/12)
       vertices.slice(0,-1).forEach((p,i)=>line(p,vertices[i+1],.1+layer*.45+i*.02,.014))
       if(layer<5)line(vertices[11],polygon(12,.5+layer*.2,(layer+1)%2*Math.PI/12)[0],.45+layer*.45,.014)
     }
+  } else if (family === 24) {
+    const rays=polygon(16,1.36).map(([x,y],i)=>[x,y].map(v=>v*(i%2?.26:i%4?.68:1)))
+    outline(rays,.1)
+    rays.forEach((p,i)=>{if(i%2===0)line([0,0],p,.7+i/10)})
+    circle(0,0,.83,2.1);circle(0,0,1.4,2.8)
+  } else if (family === 25) {
+    for(const turn of [0,Math.PI/2]) {
+      outline(polygon(84,1.32).map(([x,y])=>[x*Math.cos(turn)-y*.44*Math.sin(turn),x*Math.sin(turn)+y*.44*Math.cos(turn)]),.2+turn)
+    }
+    outline(polygon(4,1.32),1.3);circle(0,0,.34,2.4)
+  } else if (family === 26) {
+    for(let i=0;i<4;i++) outline(polygon(8,1.38-i*.23,i*Math.PI/8),.1+i*.6,3)
+    circle(0,0,.18,3)
+  } else if (family === 27) {
+    polygon(10,.92).forEach(([x,y],i)=>{
+      circle(x,y,.43,.15+i*.12)
+      line([x,y],[0,0],1+i*.12)
+    })
+    outline(polygon(10,.92),2.2,3);circle(0,0,.52,2.8)
+  } else if (family === 28) {
+    outline(polygon(7,1.38),.1,3);outline(polygon(7,1.03,Math.PI/7),1,2)
+    polygon(7,1.32).forEach(([x,y],i)=>circle(x,y,.08,1.6+i*.15))
+    circle(0,0,1.44,3)
+  } else {
+    for(let i=0;i<12;i++)outline(polygon(4,1.37*Math.pow(.88,i),i*.23),.1+i*.2)
+    circle(0,0,1.42,3)
   }
   // Seeded proportions and symmetric border details make later creations
   // distinct within each of the 24 geometric families.
@@ -107,5 +137,5 @@ export function buildSacredEmblem(seed: number) {
   if(random()>.45)circle(0,0,.12+random()*.11,2.8,.008)
   const weight=.88+random()*.24
   strokes.forEach(stroke=>{stroke.thickness*=weight})
-  return { name:SACRED_FAMILIES[family], family, strokes, duration:Math.max(...strokes.map(stroke => stroke.start+stroke.duration)) }
+  return { name:PRINT_FAMILIES[family], family, strokes, duration:Math.max(...strokes.map(stroke => stroke.start+stroke.duration)) }
 }

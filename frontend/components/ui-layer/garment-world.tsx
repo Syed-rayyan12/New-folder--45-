@@ -9,6 +9,8 @@ import {
   ADULT_SIZES, AUDIENCES, CHILD_SIZES, FITS, GARMENT_TYPES, PERSONALISED_GARMENTS,
   personalisationColorName, personalisationSchema, type Personalisation,
 } from '@/lib/personalisation'
+import { currentVisitId } from '@/lib/visitor-api'
+import { useFinalEmblem } from './use-final-emblem'
 import { CollectionCart } from './collection-cart'
 import { HeritageStory } from './heritage-story'
 import { GarmentPreview, preloadGarmentPreview } from './garment-preview'
@@ -58,8 +60,11 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
   onBackToCollection: () => void
   transition: (change: () => void) => void
 }) {
-  const { origin, destination, emblemSeed, backDesign, backDesignColor, brandMonogramColor, monogramColor,
+  const { origin, destination, journeyId, emblemSeed, backDesign, backDesignColor, brandMonogramColor, monogramColor,
     setBackDesignColor, setBrandMonogramColor, setMonogramColor, setMockup } = useJourney()
+  const visitId = currentVisitId()
+  const assignment = useFinalEmblem(journeyId,visitId)
+  const shoulderSeed = assignment?.seed ? -assignment.seed : emblemSeed
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Partial<Personalisation>>({})
   const [colorTarget, setColorTarget] = useState<keyof typeof TARGETS>('emblem')
@@ -84,7 +89,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
   }, [storyOpen, transitioning, step])
 
   const configuration = personalisationSchema.safeParse({
-    ...draft,
+    ...draft, journeyId, visitId,
     emblemSeed, emblemColor: monogramColor, backDesign, logoColor: backDesignColor, monogramColor: brandMonogramColor,
   })
   const editing = step === 5 && configuration.success && garment?.asset != null
@@ -125,7 +130,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
   }
 
   if (!origin || !destination) return null
-  if (storyOpen) return <HeritageStory asset={garment?.asset ?? DEFAULT_MOCKUPS[1]} seed={emblemSeed} onBackToCollection={onBackToCollection} onBack={() => transition(() => {
+  if (storyOpen) return <HeritageStory asset={garment?.asset ?? DEFAULT_MOCKUPS[1]} seed={shoulderSeed} onBackToCollection={onBackToCollection} onBack={() => transition(() => {
     returningFromStory.current = true
     setStoryOpen(false)
   })} />
@@ -176,12 +181,14 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
         </div>
       </div> : <div className="personalisation-editor">
         <div className="personalisation-preview">
-          <GarmentPreview key={garment.asset.id} asset={garment.asset} color={configuration.data.color} seed={emblemSeed} replay={0} />
+          <GarmentPreview key={garment.asset.id} asset={garment.asset} color={configuration.data.color} seed={shoulderSeed} replay={0} />
         </div>
         <div className="personalisation-controls">
           <div className="personalisation-product-summary">
             <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>{STEPS[step]}</h1>
             <h2>{selected?.name ?? garment.name}</h2>
+            <p role="status">{assignment?.error ? 'Could not refresh the shoulder design. Retrying...' :
+              assignment?.seed ? 'Right shoulder - Final emblem #'+assignment.seed : 'Right shoulder - Preview pending final selection'}</p>
             {options.length > 1 && <select aria-label="Custom product" value={selected?.id} onChange={e=>selectVariant(e.target.value)}>
               {options.map(p=><option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}
             </select>}

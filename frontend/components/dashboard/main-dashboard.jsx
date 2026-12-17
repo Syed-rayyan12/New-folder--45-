@@ -6,7 +6,7 @@ import { ChevronDown, Search, X } from 'lucide-react'
 import { DashboardData, DashboardSearch, useDashboard } from './dashboard-data'
 import styles from '@/styles/dashboard/main-dashboard.module.css'
 
-const NAV = ['Overview', 'Corridors', 'Audience', 'Campaign', 'Collection', 'Orders', 'Analytics', 'Journal', 'Settings']
+const NAV = ['Overview', 'Corridors', 'Audience', 'Emblems', 'Campaign', 'Collection', 'Orders', 'Analytics', 'Journal', 'Settings']
 
 export function MainDashboard(props) { return <DashboardData activePage={props.activePage}><DashboardContent {...props}/></DashboardData> }
 

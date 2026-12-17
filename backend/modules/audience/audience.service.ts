@@ -10,6 +10,8 @@ export async function listAudience() {
     return {
       id: row.id, fullName: row.fullName, lastName: row.lastName, email: row.email, phone: row.phone,
       location: row.location, consent: row.consent, joined: row.createdAt.toISOString().slice(0, 10),
+      journeyOrigin: origin, journeyDestination: destination,
+      finalSeed: row.journey.finalSeed, assignedAt: row.journey.assignedAt,
       origin: origin?.country ?? '', region: origin?.name ?? '', city: destination?.name ?? '',
       corridorId: origin && destination ? corridorId(origin, destination) : null, journeySource: row.journey.visit.source,
       country: destination?.country ?? '', source: row.journey.visit.source, stage: 'Waitlist',

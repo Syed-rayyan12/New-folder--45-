@@ -28,9 +28,31 @@ model Journey {
   completedAt DateTime?
   mark        String?
   profile     Profile?
+  finalSeed   Int?
+  finalDesign EmblemDesign? @relation(fields: [finalSeed], references: [seed])
+  assignedAt  DateTime?
+  lines       OrderLine[]
 
   @@index([visitId])
   @@index([createdAt])
+}
+
+model EmblemSet {
+  id          Int @id @default(autoincrement())
+  name        String @unique
+  origin      String
+  destination String
+  createdAt   DateTime @default(now())
+  designs     EmblemDesign[]
+}
+
+model EmblemDesign {
+  seed     Int @id
+  setId    Int
+  set      EmblemSet @relation(fields: [setId], references: [id])
+  position Int
+  journeys Journey[]
+  @@unique([setId, position])
 }
 
 model Profile {
@@ -127,6 +149,10 @@ model OrderLine {
   priceCents    Int
   quantity      Int
   configuration Json?
+  journeyId     String? @db.Uuid
+  journey       Journey? @relation(fields: [journeyId], references: [id])
+  printSeed     Int?
+  @@index([journeyId])
 }
 
 model StoreActivity {

@@ -8,9 +8,10 @@ export const profiles = () => db.profile.findMany({
   orderBy: { createdAt: 'desc' },
 })
 
-export const saveWishlist = (id: string, data: WishlistInput) => db.$transaction(async tx => {
-  const journey = await tx.journey.findUnique({ where: { id }, select: { destination: true } })
+export const saveWishlist = (id: string, { visitId, ...data }: WishlistInput) => db.$transaction(async tx => {
+  const journey = await tx.journey.findUnique({ where: { id, visitId }, select: { destination: true, finalSeed:true } })
   if (!journey?.destination) throw new HttpError(409, 'Save both locations before submitting the wishlist.')
+  if (journey.finalSeed) throw new HttpError(409,'The design has already been assigned to this profile.')
   const profile = await tx.profile.upsert({
     where: { id }, create: { id, ...data }, update: data,
     select: { id: true, createdAt: true },
