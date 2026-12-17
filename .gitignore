@@ -27,4 +27,9 @@ node_modules
 # Local caches, isolated worktrees, and generated Next.js types
 /.upgrade-cache/
 /.worktrees/
-/next-env.d.ts
+next-env.d.ts
+
+# Local project notes and archived workspace files
+AGENTS.md
+/.backups/
+/.local-archive/

@@ -1,6 +1,0 @@
-pmOnFail: ignore
-
-minimumReleaseAgeExclude:
-  - '@next/*'
-  - next
-  - lucide-react@1.59.0

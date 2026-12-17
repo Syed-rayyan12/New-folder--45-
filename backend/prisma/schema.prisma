@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Visit {
+  id        String   @id @db.Uuid
+  location  Json?
+  source    String
+  device    String
+  campaign  String?
+  landing   String
+  createdAt DateTime @default(now())
+  journeys  Journey[]
+}
+
+model Journey {
+  id          String    @id @db.Uuid
+  visitId     String    @db.Uuid
+  visit       Visit     @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  origin      Json?
+  destination Json?
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+  mark        String?
+  profile     Profile?
+
+  @@index([visitId])
+  @@index([createdAt])
+}
+
+model Profile {
+  id             String    @id @db.Uuid
+  journey        Journey   @relation(fields: [id], references: [id], onDelete: Cascade)
+  fullName       String
+  lastName       String
+  email          String
+  phone          String
+  location       String
+  locationSource String
+  consent        Boolean   @default(false)
+  overrides      Json?
+  createdAt      DateTime  @default(now())
+  removedAt      DateTime?
+  wishlistConfirmedAt DateTime?
+}
+
+model JournalEvent {
+  id          String   @id
+  category    String
+  title       String
+  description String
+  unread      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model DashboardSettings {
+  id           String @id
+  accountEmail String @default("")
+  email        String @default("")
+  phone        String @default("")
+  language     String @default("")
+}
