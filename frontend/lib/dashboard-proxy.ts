@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { backendHeaders } from './site-access'
 
 export async function dashboardProxy(request: NextRequest, backend: string) {
   if (request.nextUrl.pathname === '/main-dashboard/login') return NextResponse.next()
   const session = await fetch(new URL('/api/dashboard/auth/session', backend), {
-    headers: { cookie: request.headers.get('cookie') ?? '' },
+    headers: backendHeaders({ cookie: request.headers.get('cookie') ?? '' }),
     cache: 'no-store',
     signal: AbortSignal.timeout(5000),
   }).catch(() => null)
