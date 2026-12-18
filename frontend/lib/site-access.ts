@@ -29,7 +29,16 @@ function signature(expires: string) {
 
 export function validCredentials(username: string, password: string) {
   const config = credentials()
-  return Boolean(config && secureEqual(username.trim().toLowerCase(), config.username.toLowerCase()) && secureEqual(password.trim(), config.password))
+  if (!config) {
+    console.warn('Preview access configuration unavailable')
+    return false
+  }
+  const usernameMatches = secureEqual(username.trim().toLowerCase(), config.username.toLowerCase())
+  const passwordMatches = secureEqual(password.trim(), config.password)
+  if (!usernameMatches || !passwordMatches) {
+    console.warn('Preview credentials rejected', { usernameMatches, passwordMatches, passwordLength: password.trim().length })
+  }
+  return usernameMatches && passwordMatches
 }
 
 export function createAccessToken() {
