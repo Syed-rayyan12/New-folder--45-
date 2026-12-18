@@ -7,10 +7,9 @@ import type { AudienceEdit, WishlistInput } from './audience.types'
 export async function listAudience() {
   const rows = await profiles()
   const customers = await db.user.findMany({ where: { role: 'CUSTOMER' }, select: { id: true, email: true, firstName: true, lastName: true, phone: true, reference: true, emblemSeed: true, emblemCode: true } })
-  const byEmail = new Map(customers.map(customer => [customer.email.toLowerCase(), customer]))
   const byId = new Map(customers.map(customer => [customer.id, customer]))
   return rows.map(row => {
-    const customer = row.userId ? byId.get(row.userId) : byEmail.get(row.email.toLowerCase())
+    const customer = row.userId ? byId.get(row.userId) : undefined
     const origin = row.journey.origin as Place | null
     const destination = row.journey.destination as Place | null
     return {
@@ -26,7 +25,7 @@ export async function listAudience() {
   })
 }
 
-export const registerWishlist = (id: string, input: WishlistInput, userId: string) => saveWishlist(id, input, userId)
+export const registerWishlist = (id: string, input: WishlistInput, userId: string | null) => saveWishlist(id, input, userId)
 export const updateAudience = (id: string, input: AudienceEdit) => editProfile(id, input)
 export const removeAudience = (id: string) => setRemoved(id, new Date())
 export const restoreAudience = (id: string) => setRemoved(id, null)

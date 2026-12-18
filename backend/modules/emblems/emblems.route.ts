@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { emblemCode } from '@/backend/modules/customer/customer-reference'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/backend/db'
 import { HttpError, readBody, uuid, type Handler } from '@/backend/http'
@@ -14,7 +15,11 @@ const countryCode = z.string().toUpperCase().regex(/^[A-Z]{3}$/)
 
 export async function countryEmblem(origin: unknown, client: Pick<Prisma.TransactionClient, 'countryEmblem'> = db) {
   const code = z.object({ code: countryCode }).safeParse(origin)
-  return code.success ? client.countryEmblem.findUnique({ where: { code: code.data.code } }) : null
+  if (!code.success) return null
+  const assigned = await client.countryEmblem.findUnique({ where: { code: code.data.code } })
+  if (assigned) return assigned
+  const seed = [...code.data.code].reduce((hash, char) => hash * 31 + char.charCodeAt(0), 0) % 30 + 1
+  return { code: code.data.code, seed }
 }
 
 const create: Handler = async request => {
@@ -93,9 +98,20 @@ export const emblemRoutes: Record<string,Handler> = {
     db.countryEmblem.delete({ where: { code: countryCode.parse(code) }, select: { code: true } }),
   'PUT dashboard/country-emblems/:code': async (request, [value]) => {
     const code = countryCode.parse(value)
-    const { seed } = await readBody(request, z.object({ seed: z.int().positive() }))
+    const { seed } = await readBody(request, z.object({ seed: z.int().min(1).max(30) }))
     if (!await db.emblemDesign.findUnique({ where: { seed } })) throw new HttpError(404, 'Emblem design not found.')
-    return db.countryEmblem.upsert({ where: { code }, create: { code, seed }, update: { seed } })
+    return db.$transaction(async tx => {
+      const result = await tx.countryEmblem.upsert({ where: { code }, create: { code, seed }, update: { seed } })
+      const customers = await tx.user.findMany({ where: { role: 'CUSTOMER', origin: { path: ['code'], equals: code } }, select: { id: true, reference: true } })
+      for (const customer of customers) await tx.user.update({ where: { id: customer.id }, data: { emblemSeed: seed, emblemCode: emblemCode(customer.reference) } })
+      return result
+    })
+  },
+  'GET dashboard/emblem-library': async () => db.emblemDesign.findMany({ where: { seed: { gte: 1, lte: 30 } }, orderBy: { seed: 'asc' }, select: { seed: true, name: true } }),
+  'PATCH dashboard/emblem-library/:seed': async (request, [value]) => {
+    const seed = z.coerce.number().int().min(1).max(30).parse(value)
+    const { name } = await readBody(request, z.object({ name: z.string().trim().min(1).max(90) }))
+    return db.emblemDesign.update({ where: { seed }, data: { name }, select: { seed: true, name: true } })
   },
   'GET dashboard/emblems': async () => db.emblemSet.findMany({include:{designs},orderBy:{id:'desc'}}),
   'POST dashboard/emblems':create,

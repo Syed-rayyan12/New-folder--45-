@@ -10,7 +10,7 @@ export const profileInput = z.object({
 export const journeyPlacesInput = z.object({ origin: place.extend({ code: z.string().regex(/^[A-Z]{3}$/) }), destination: place })
 export type JourneyPlaces = z.infer<typeof journeyPlacesInput>
 
-export const adminProfileInput = profileInput.extend({ status: z.enum(['PENDING', 'APPROVED', 'REJECTED']) })
+export const adminProfileInput = profileInput.extend({ status: z.enum(['APPROVED', 'REJECTED']) })
 export type ProfileInput = z.infer<typeof profileInput>
 export type AdminProfileInput = z.infer<typeof adminProfileInput>
 

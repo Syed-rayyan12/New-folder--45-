@@ -52,6 +52,7 @@ model EmblemDesign {
   setId    Int
   set      EmblemSet @relation(fields: [setId], references: [id])
   position Int
+  name     String?
   journeys Journey[]
   countries CountryEmblem[]
   @@unique([setId, position])
@@ -208,7 +209,7 @@ model User {
   firstName    String @default("")
   lastName     String @default("")
   phone        String @default("")
-  status       AccountStatus @default(PENDING)
+  status       AccountStatus @default(APPROVED)
   emblemSeed   Int?
   emblemCode   String? @unique
   origin       Json?

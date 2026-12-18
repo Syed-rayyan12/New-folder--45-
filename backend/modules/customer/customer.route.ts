@@ -1,5 +1,5 @@
-﻿import type { Handler } from '@/backend/http'
-import { adminCustomerOrders, assignEmblem, saveJourneyPlaces, edit, editOwnProfile, list, order, orders, profile, remove, view } from './customer.controller'
+import type { Handler } from '@/backend/http'
+import { adminCustomerOrders, saveJourneyPlaces, edit, editOwnProfile, list, order, orders, profile, remove, view } from './customer.controller'
 
 export const customerRoutes: Record<string, Handler> = {
   'GET customer/orders': orders,
@@ -11,7 +11,6 @@ export const customerRoutes: Record<string, Handler> = {
   'GET dashboard/customers': list,
   'GET dashboard/customers/:id': view,
   'GET dashboard/customers/:id/orders': adminCustomerOrders,
-  'PUT dashboard/customers/:id/emblem': assignEmblem,
   'PATCH dashboard/customers/:id': edit,
   'DELETE dashboard/customers/:id': remove,
 }

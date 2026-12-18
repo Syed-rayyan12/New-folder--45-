@@ -112,7 +112,7 @@ export default function Account() {
       {view === 'profile' && <section className="customer-profile-card">
         <div className="customer-profile-identity"><span className="customer-profile-avatar"><UserRound size={27} /></span><div><strong>{profileData ? profileData.firstName + ' ' + profileData.lastName : 'My account'}</strong><p>{data.email}</p></div><button className="customer-account-button" disabled={busy} onClick={() => void editProfile()}><Edit3 size={15} /> Edit profile</button></div>
         <dl className="customer-review-details">
-          <div><dt>Customer ID</dt><dd>{profileData?.reference || '?'}</dd></div><div><dt>Mark code</dt><dd>{profileData?.emblemCode || 'Awaiting assignment'}</dd></div><div><dt>First name</dt><dd>{profileData?.firstName || '?'}</dd></div><div><dt>Last name</dt><dd>{profileData?.lastName || '?'}</dd></div>
+          <div><dt>Customer ID</dt><dd>{profileData?.reference || '?'}</dd></div><div><dt>Mark code</dt><dd>{profileData?.emblemCode || 'No journey yet'}</dd></div><div><dt>First name</dt><dd>{profileData?.firstName || '?'}</dd></div><div><dt>Last name</dt><dd>{profileData?.lastName || '?'}</dd></div>
           <div><dt>Email</dt><dd>{data.email}</dd></div><div><dt>Phone</dt><dd>{profileData?.phone || '?'}</dd></div>
           <div><dt>Origin</dt><dd>{profileData?.origin?.name || 'Pending'}</dd></div><div><dt>Current location</dt><dd>{profileData?.destination?.name || 'Pending'}</dd></div>
         </dl>

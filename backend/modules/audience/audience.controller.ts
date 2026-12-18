@@ -6,10 +6,9 @@ import { audienceEdit, wishlistInput } from './audience.types'
 
 export const submit: Handler = async (request, [id]) => {
   const customer = await customerAccount(request)
-  if (!customer) throw new HttpError(401, 'Sign in to save your heritage profile.')
   const input = await readBody(request, wishlistInput)
-  if (input.email.toLowerCase() !== customer.email.toLowerCase()) throw new HttpError(403, 'Use your own customer profile.')
-  return registerWishlist(uuid.parse(id), input, customer.id)
+  if (customer && input.email.toLowerCase() !== customer.email.toLowerCase()) throw new HttpError(403, 'Use your own customer profile.')
+  return registerWishlist(uuid.parse(id), input, customer?.id ?? null)
 }
 export const list: Handler = async () => listAudience()
 export const update: Handler = async (request, [id]) => updateAudience(uuid.parse(id), await readBody(request, audienceEdit))

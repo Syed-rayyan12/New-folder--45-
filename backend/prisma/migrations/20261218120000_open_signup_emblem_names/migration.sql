@@ -1,0 +1,3 @@
+ALTER TABLE "User" ALTER COLUMN "status" SET DEFAULT 'APPROVED';
+UPDATE "User" SET "status" = 'APPROVED' WHERE "role" = 'CUSTOMER' AND "status" = 'PENDING';
+ALTER TABLE "EmblemDesign" ADD COLUMN "name" TEXT;

@@ -30,8 +30,13 @@ export function CustomerLogin({ onSignIn, initialSignup = false }: { onSignIn: (
       if (signup) {
         clearJourneyDraft()
         setSignup(false)
-        setMessage('Signup received. You can sign in after an administrator approves your account.')
+        setMessage('Account created. You can sign in now.')
       } else {
+        const journey = journeyDraft()
+        if (journey) {
+          const saved = await fetch('/api/customer/journey', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(journey) })
+          if (saved.ok) clearJourneyDraft()
+        }
         window.dispatchEvent(new Event('prvlg-auth'))
         await onSignIn()
       }

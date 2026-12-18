@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { useJourney } from '@/lib/store'
@@ -24,9 +24,21 @@ export function ClientDialogs({enabled}:{enabled:boolean}){
   const [locationStatus,setLocationStatus]=useState('Finding your location...')
   const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState('')
   const [contactConsent, setContactConsent] = useState(false)
+  const [accountDetails, setAccountDetails] = useState<Partial<ClientProfile>>({})
   const [errors,setErrors]=useState<Partial<Record<keyof ClientProfile,string>>>({})
   const {journeyId,profileOpen,closeProfile,saveClientProfile,clientProfile,profileLocationSource,clientLocation,setClientLocation}=useJourney()
   useEffect(() => { setContactConsent(false) }, [journeyId])
+  useEffect(() => {
+    if (!profileOpen) return
+    const controller = new AbortController()
+    setAccountDetails({})
+    fetch('/api/customer/session', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(session => session?.email ? fetch('/api/customer/profile', { cache: 'no-store', signal: controller.signal }).then(response => response.ok ? response.json() : null) : null)
+      .then(profile => { if (profile && !controller.signal.aborted) setAccountDetails({ fullName: profile.firstName, lastName: profile.lastName, email: profile.email, phone: profile.phone }) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [profileOpen])
   const locationOpen=enabled&&!locationAsked
   useDialog(locationDialog,locationOpen)
   useDialog(profileDialog,enabled&&profileOpen&&!locationOpen)
@@ -64,7 +76,7 @@ export function ClientDialogs({enabled}:{enabled:boolean}){
     try{await saveClientProfile(result.data,source,contactConsent)}catch(error){setSaveError(error instanceof Error?error.message:'Your details could not be saved. Please try again.')}finally{setSaving(false)}
   }
   const location=wishlistLocationValue(clientLocation,profileLocationSource==='manual'?clientProfile?.location||'':'')
-  const field=(name:keyof ClientProfile,label:string,type='text',autoComplete?:string,placeholder?:string)=><label className="client-form-field">{label}<input name={name} type={type} autoComplete={autoComplete} placeholder={placeholder} defaultValue={name==='location'?location:clientProfile?.[name]||''} required maxLength={name==='email'?254:name==='phone'?30:name==='location'?180:100} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name]?`client-error-${name}`:undefined}/>{errors[name]&&<span id={`client-error-${name}`} className="client-field-error" role="alert">{errors[name]}</span>}</label>
+  const field=(name:keyof ClientProfile,label:string,type='text',autoComplete?:string,placeholder?:string)=><label className="client-form-field">{label}<input name={name} type={type} autoComplete={autoComplete} readOnly={name === 'email' && Boolean(accountDetails.email)} placeholder={placeholder} defaultValue={name==='location'?location:clientProfile?.[name] || accountDetails[name] || ''} required maxLength={name==='email'?254:name==='phone'?30:name==='location'?180:100} aria-invalid={Boolean(errors[name])} aria-describedby={errors[name]?`client-error-${name}`:undefined}/>{errors[name]&&<span id={`client-error-${name}`} className="client-field-error" role="alert">{errors[name]}</span>}</label>
   return <>
     <dialog ref={locationDialog} className="client-dialog client-simple location-consent-dialog" aria-labelledby="location-consent-title" aria-busy={locating} onCancel={dismissLocation}>
       <button type="button" className="client-dialog-close" aria-label="Skip current location" onClick={dismissLocation}><DialogIcon name="close"/></button>
@@ -80,7 +92,7 @@ export function ClientDialogs({enabled}:{enabled:boolean}){
       <button type="button" className="client-dialog-close" aria-label="Close heritage details" onClick={closeProfile}><DialogIcon name="close"/></button>
       <span className="client-simple-kicker">PRVLG / HERITAGE PROFILE</span>
       <h2 id="client-profile-title">Make it yours.</h2><p>Add your details before we create your emblem.</p>
-      {profileOpen&&<form onSubmit={submit} noValidate>
+      {profileOpen&&<form key={accountDetails.email || 'guest'} onSubmit={submit} noValidate>
         <div className="client-name-row">{field('fullName','Full name','text','name','Your full name')}{field('lastName','Last name','text','family-name','Your last name')}</div>
         {field('email','Email address','email','email','you@example.com')}
         {field('phone','Phone number','tel','tel','+ Country code and number')}

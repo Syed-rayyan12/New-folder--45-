@@ -27,8 +27,13 @@ export async function submitCustomerJourney(origin: LocationId, destination: Loc
   const response = await fetch('/api/customer/journey', {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(journey),
   })
-  if (response.status === 401) return null
+  if (response.status === 401) {
+    const emblem = await fetch('/api/heritage/emblems/' + journey.origin.code, { cache: 'no-store' })
+    if (!emblem.ok) throw Error('Could not load your heritage emblem.')
+    return await emblem.json() as { seed: number | null }
+  }
   if (!response.ok) throw Error('Could not save your locations. Please try again.')
-  clearJourneyDraft()
-  return await response.json() as { seed: number | null }
+  const result = await response.json() as { seed: number | null; authenticated?: boolean }
+  if (result.authenticated) clearJourneyDraft()
+  return result
 }

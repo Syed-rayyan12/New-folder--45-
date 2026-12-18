@@ -49,7 +49,7 @@ export function AudienceRecords() {
     </section>
     <div className={styles.tableScroll}><table className={styles.audienceTable}><thead><tr>{['PROFILE','ORIGIN','DESTINATION','EMBLEM','SOURCE','MARK','JOINED','ACTIONS'].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(record => <tr key={record.id}>
       <td className={styles.recordId}><button type="button" onClick={() => setAction({mode:'view',record})}>{record.fullName} {record.lastName}</button><small>{record.reference}{record.customerReference ? ' ? ' + record.customerReference : ''}</small>
-        {record.customerId && <a href={'/main-dashboard/customers?assign='+record.customerId}>{record.finalSeed ? 'Change emblem' : 'Assign emblem'}</a>}</td>
+</td>
       <td>{record.origin}<small>{record.region}</small></td><td>{record.city}<small>{record.country}</small></td>
       <td><span className={styles.stage}><i />{record.finalSeed ? 'Assigned' : 'Pending'}</span></td><td>{record.source}</td><td className={styles.mark}>{record.mark || 'Awaiting assignment'}</td><td className={styles.joined}>{record.joined}</td>
       <td><div className={styles.rowActions}><button type="button" title="View profile" aria-label={`View ${record.id}`} onClick={() => setAction({mode:'view',record})}><Eye size={15} /></button><button type="button" className={styles.editAction} title="Edit profile" aria-label={`Edit ${record.id}`} onClick={() => setAction({mode:'edit',record})}><Pencil size={14} /></button><button type="button" className={styles.deleteAction} title="Remove profile" aria-label={`Remove ${record.id}`} onClick={() => setAction({mode:'delete',record})}><Trash2 size={14} /></button></div></td>

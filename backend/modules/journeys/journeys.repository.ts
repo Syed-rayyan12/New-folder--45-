@@ -27,17 +27,17 @@ export const saveJourney = (id: string, input: JourneyInput) => db.$transaction(
   return journey
 })
 
-export const saveMark = (id: string, seed: number, visitId: string, userId: string) => db.$transaction(async tx => {
+export const saveMark = (id: string, seed: number, visitId: string, userId: string | null) => db.$transaction(async tx => {
   const journey = await tx.journey.findUnique({
-    where: { id, visitId }, select: { origin: true, destination: true, profile: { select: { id: true, email: true, userId: true } } },
+    where: { id, visitId }, select: { origin: true, destination: true, profile: { select: { id: true, reference: true, email: true, userId: true, removedAt: true } } },
   })
-  const customer = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, emblemCode: true, emblemSeed: true } })
-  if (!journey?.destination || !journey.profile || (journey.profile.userId ? journey.profile.userId !== userId : journey.profile.email.toLowerCase() !== customer.email.toLowerCase())) throw new HttpError(409, 'Complete your own heritage journey before saving a mark.')
+  if (!journey?.destination || !journey.profile || journey.profile.removedAt || (journey.profile.userId && journey.profile.userId !== userId)) throw new HttpError(409, 'Complete your own heritage journey before saving a mark.')
+  const customer = userId ? await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { emblemCode: true } }) : null
   const assignment = await countryEmblem(journey.origin, tx)
-  if (!assignment || assignment.seed !== seed || customer.emblemSeed !== seed || !customer.emblemCode) throw new HttpError(409, 'This mark does not match the assigned country emblem.')
-  const mark = customer.emblemCode
+  if (!assignment || assignment.seed !== seed) throw new HttpError(409, 'This mark does not match the assigned country emblem.')
+  const mark = customer?.emblemCode ?? 'PRVLG-V-' + journey.profile.reference.replace(/^AUD-/, '')
   await tx.journey.updateMany({ where: { id, completedAt: null }, data: { completedAt: new Date() } })
-  const saved = await tx.journey.update({ where: { id }, data: { mark, emblemSeed: seed }, select: { id: true, mark: true, completedAt: true } })
+  const saved = await tx.journey.update({ where: { id }, data: { mark, emblemSeed: seed, finalSeed: seed, assignedAt: new Date() }, select: { id: true, mark: true, completedAt: true } })
   const event = { id: id + ':mark', category: 'Generated Marks', title: 'Mark generated', description: saved.mark ?? mark }
   await tx.journalEvent.upsert({ where: { id: event.id }, create: event, update: { description: event.description } })
   return saved

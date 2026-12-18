@@ -1,7 +1,7 @@
 import { db } from '@/backend/db'
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { HttpError } from '@/backend/http'
-import { approveCustomer, countAuthAttempt, findCustomer, registerCustomer } from './customer.repository'
+import { countAuthAttempt, findCustomer, registerCustomer } from './customer.repository'
 import { findSession, replaceSession, revokeSession } from './session.repository'
 import type { CustomerCredentials, CustomerSignup } from './customer.types'
 
@@ -48,7 +48,6 @@ export async function startCustomerSession(request: Request, { email, password }
   if (!account || !/^[0-9a-f]{128}$/.test(expected) || !timingSafeEqual(key, Buffer.from(expected, 'hex'))) {
     throw new HttpError(401, 'Incorrect email or password.')
   }
-  if (account.status === 'PENDING') throw new HttpError(403, 'Your account is awaiting admin approval.')
   if (account.status !== 'APPROVED') throw new HttpError(403, 'Your account has been rejected.')
   const token = randomBytes(32).toString('base64url')
   await replaceSession(account.id, digest(token), new Date(Date.now() + customerSessionSeconds * 1000), tokenHash(request))
@@ -63,12 +62,6 @@ export async function endCustomerSession(request: Request) {
 export async function customerAccount(request: Request) {
   const hash = tokenHash(request)
   return hash ? findSession(hash, 'CUSTOMER') : null
-}
-
-export async function approveCustomerSignup(id: string) {
-  const { count } = await approveCustomer(id)
-  if (!count) throw new HttpError(409, 'This signup is no longer awaiting approval.')
-  return { id }
 }
 
 export async function refreshCustomerSession(request: Request) {

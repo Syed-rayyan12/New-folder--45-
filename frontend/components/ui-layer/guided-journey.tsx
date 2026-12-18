@@ -1,7 +1,6 @@
 'use client'
 
 import { clearJourneyDraft, submitCustomerJourney } from '@/lib/customer-journey'
-import { requireCustomer } from '@/components/auth/customer-menu'
 
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -12,7 +11,7 @@ import { greatCircleKm } from '@/lib/geo'
 import { useJourney } from '@/lib/store'
 
 function JourneyPrompt({ canReveal, onHide }: { canReveal: boolean; onHide: () => void }) {
-  const { journeyStep: step, origin, destination, countrySeed, selectLocation, restart, saveClientProfile, clientLocation, reducedMotion } = useJourney()
+  const { journeyStep: step, origin, destination, countrySeed, selectLocation, restart, requestEmblem, clientProfile, clientLocation, reducedMotion } = useJourney()
   const [custom, setCustom] = useState(false)
   const [error, setError] = useState('')
   const [countries, setCountries] = useState<{ code: string; name: string; iso2: string }[]>([])
@@ -73,8 +72,11 @@ function JourneyPrompt({ canReveal, onHide }: { canReveal: boolean; onHide: () =
     window.addEventListener('focus', refresh)
     return () => { clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [submitted, origin])
+  useEffect(() => {
+    if (submitted && countrySeed && canReveal && !clientProfile) requestEmblem()
+  }, [submitted, countrySeed, canReveal, clientProfile, requestEmblem])
   async function continueJourney() {
-    if (savingJourney || !origin || !destination || !await requireCustomer()) return
+    if (savingJourney || !origin || !destination) return
     setSavingJourney(true)
     setError('')
     try {
@@ -83,16 +85,7 @@ function JourneyPrompt({ canReveal, onHide }: { canReveal: boolean; onHide: () =
       setSubmitted(true)
       useJourney.setState({ countrySeed: result.seed })
       if (!result.seed || !canReveal) return
-      const response = await fetch('/api/customer/profile', { cache: 'no-store' })
-      if (!response.ok) throw Error('Could not load your profile.')
-      const profile = await response.json()
-      await saveClientProfile({
-        fullName: profile.firstName,
-        lastName: profile.lastName,
-        email: profile.email,
-        phone: profile.phone,
-        location: getLocation(destination).name,
-      })
+      requestEmblem()
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not continue your journey.')
     } finally { setSavingJourney(false) }
@@ -123,8 +116,8 @@ function JourneyPrompt({ canReveal, onHide }: { canReveal: boolean; onHide: () =
       <p className="journey-map-hint">Hover over a coordinate point to read its story.</p>
       {connected && from && to && <p className="journey-distance">{Math.round(greatCircleKm(from,to)).toLocaleString()} KM CONNECTED</p>}
       <div className="journey-actions">
-        <button type="button" className="journey-next" disabled={savingJourney || (submitted && (!canReveal || !countrySeed))} onClick={() => void continueJourney()}>{savingJourney ? "Saving locations..." : submitted ? countrySeed ? "Reveal sacred emblem" : "Awaiting emblem assignment" : "Submit locations"} <ArrowUpRight size={16} /></button>
-        {submitted && !countrySeed && <p>Your locations are saved. An administrator will assign your heritage emblem.</p>}
+        <button type="button" className="journey-next" disabled={savingJourney || !canReveal} onClick={() => void continueJourney()}>{savingJourney ? "Saving locations..." : submitted ? countrySeed ? "Continue to your emblem" : "Loading emblem" : "Submit locations"} <ArrowUpRight size={16} /></button>
+        {submitted && !countrySeed && <p>Your heritage emblem is unavailable. Try another origin or retry.</p>}
         {error && <p role="alert">{error}</p>}
         <button type="button" className="journey-text-action" onClick={() => { clearJourneyDraft(); restart() }}>Start a new journey</button>
       </div>

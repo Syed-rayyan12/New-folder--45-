@@ -42,7 +42,7 @@ export function CustomerMenu({ inline = false, onHome = false }: { inline?: bool
         if (authenticated) void fetch('/api/customer/refresh', { method: 'POST' }).catch(() => {})
       } catch { setSignedIn(false) }
     }
-    const signup = () => setPrompt('Create an account to continue. You can sign in after admin approval.')
+    const signup = () => setPrompt('Create an account to continue.')
     const error = () => setPrompt('Could not verify your session. Please try again.')
     void refresh()
     window.addEventListener('prvlg-auth', refresh)
