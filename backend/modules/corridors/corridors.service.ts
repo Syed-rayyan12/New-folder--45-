@@ -16,8 +16,7 @@ export async function corridors(source?: string) {
     const group = groups.get(key) ?? { origin, destination, dates: [], sources: new Set(), emblemSeed: null }
     group.dates.push(row.createdAt)
     group.sources.add(row.visit.source)
-    const storedSeed = row.mark?.match(/^PRVLG-([0-9a-f]{8})$/i)?.[1]
-    if (group.emblemSeed === null && storedSeed) group.emblemSeed = Number.parseInt(storedSeed, 16)
+    if (group.emblemSeed === null && row.emblemSeed !== null) group.emblemSeed = row.emblemSeed
     groups.set(key, group)
   }
   const now = Date.now()

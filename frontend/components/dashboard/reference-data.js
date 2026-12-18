@@ -1,16 +1,3 @@
-export const AUDIENCE_RECORDS = [
-  { id:'PRV-0001', origin:'Jamaica', region:'St Andrew', city:'London', country:'United Kingdom', stage:'Waitlist', source:'Instagram', mark:'KGN-LON-7Q4X', joined:'14 Oct', consent:true },
-  { id:'PRV-0002', origin:'Guyana', region:'Demerara-Mahaica', city:'New York', country:'United States', stage:'Waitlist', source:'TikTok', mark:'GEO-NYC-2LM8', joined:'14 Oct', consent:true },
-  { id:'PRV-0003', origin:'Pakistan', region:'Punjab', city:'Birmingham', country:'United Kingdom', stage:'Left after mark', source:'Direct', mark:'LHE-BHX-9KD1', joined:'14 Oct', consent:false },
-  { id:'PRV-0004', origin:'Ghana', region:'Greater Accra', city:'Toronto', country:'Canada', stage:'Waitlist', source:'Referral', mark:'ACC-YYZ-4TR6', joined:'13 Oct', consent:true },
-  { id:'PRV-0005', origin:'Barbados', region:'St Michael', city:'London', country:'United Kingdom', stage:'Left after destination', source:'Instagram', mark:'—', joined:'13 Oct', consent:false },
-  { id:'PRV-0006', origin:'Nigeria', region:'Lagos State', city:'London', country:'United Kingdom', stage:'Waitlist', source:'Newsletter', mark:'LOS-LON-6PE3', joined:'13 Oct', consent:true },
-  { id:'PRV-0007', origin:'Jamaica', region:'Kingston Parish', city:'London', country:'United Kingdom', stage:'Left after mark', source:'TikTok', mark:'KGN-LON-3HZ9', joined:'13 Oct', consent:false },
-  { id:'PRV-0008', origin:'Jamaica', region:'St Catherine', city:'Toronto', country:'Canada', stage:'Waitlist', source:'Instagram', mark:'KGN-YYZ-8WC2', joined:'13 Oct', consent:true },
-  { id:'PRV-0009', origin:'Trinidad and Tobago', region:'Port of Spain', city:'New York', country:'United States', stage:'Waitlist', source:'Direct', mark:'POS-NYC-5VA7', joined:'12 Oct', consent:true },
-  { id:'PRV-0010', origin:'Bangladesh', region:'Dhaka Division', city:'London', country:'United Kingdom', stage:'Left after destination', source:'Referral', mark:'—', joined:'12 Oct', consent:false },
-]
-
 export const CORRIDOR_RECORDS = [
   { id:'kingston-london', origin:'Jamaica', from:'Kingston', to:'London', country:'United Kingdom', fromCode:'KGN', toCode:'LON', audience:580, growth:22.9, share:18.4, point:[225,267], target:[442,144], bend:[338,115], source:'Instagram' },
   { id:'georgetown-newyork', origin:'Guyana', from:'Georgetown', to:'New York', country:'United States', fromCode:'GEO', toCode:'NYC', audience:416, growth:27.2, share:13.2, point:[270,290], target:[217,183], bend:[216,210], source:'TikTok' },

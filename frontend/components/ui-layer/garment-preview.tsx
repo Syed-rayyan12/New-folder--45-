@@ -7,8 +7,10 @@ import type { MockupAsset } from '@/lib/mockups'
 const Model = dynamic(() => import('./mockup-3d-viewer'), { ssr: false })
 
 export function preloadGarmentPreview(asset: MockupAsset) {
-  const poster = new Image()
-  poster.src = asset.src
+  if (asset.src) {
+    const poster = new Image()
+    poster.src = asset.src
+  }
   const { modelSrc } = asset
   if (modelSrc) {
     void import('./mockup-3d-viewer').then(({ preloadMockupModel }) => preloadMockupModel(modelSrc)).catch(() => {})

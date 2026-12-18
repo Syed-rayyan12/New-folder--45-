@@ -27,6 +27,7 @@ export function JourneyControls({ expanded = false }: { expanded?: boolean }) {
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null)
   const trackball = useRef<ComponentRef<typeof TrackballControls>>(null)
   const controls = flat || showroom ? orbit : trackball
+  const lastZoomCommand = useRef(0)
   const flight = useRef({ from: new Vector3(), to: new Vector3(), progress: 1 })
   const fitDistance = () => {
     if (camera instanceof OrthographicCamera) return 20
@@ -49,7 +50,8 @@ export function JourneyControls({ expanded = false }: { expanded?: boolean }) {
     if (reducedMotion) { camera.position.copy(flight.current.to); controls.current?.update() }
   }, [origin, destination, stage, reducedMotion, camera, showroom, flat, size.width, size.height, expanded])
   useEffect(() => {
-    if (!zoomCommand.sequence || !controls.current || showroom) return
+    if (!zoomCommand.sequence || zoomCommand.sequence === lastZoomCommand.current || !controls.current || showroom) return
+    lastZoomCommand.current = zoomCommand.sequence
     flight.current.progress = 1
     const control = controls.current
     if(zoomCommand.action==='reset'){camera.up.set(0,1,0);control.target.set(0,0,0);if(camera instanceof OrthographicCamera){camera.zoom=fitZoom;camera.position.set(0,0,20);camera.updateProjectionMatrix()}else camera.position.set(0,0,Math.max(8.7,globeFitDistance));control.update();return}

@@ -5,8 +5,8 @@ import { overviewRecords } from './overview.repository'
 import type { OverviewMetrics } from './overview.types'
 
 export async function overview() {
-  const [[waitlist, marks, journeys, events], routes] = await Promise.all([overviewRecords(), corridors()])
-  const metrics: OverviewMetrics = { waitlist, marks, journeys: journeys.length, completion: percent(marks, journeys.length), corridors: routes.length }
+  const [[audienceProfiles, marks, journeys, events], routes] = await Promise.all([overviewRecords(), corridors()])
+  const metrics: OverviewMetrics = { audienceProfiles, marks, journeys: journeys.length, completion: percent(marks, journeys.length), corridors: routes.length }
   return {
     metrics,
     origins: countBy(journeys.flatMap(row => row.origin ? [(row.origin as Place).country] : [])),

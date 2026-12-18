@@ -27,6 +27,7 @@ model Journey {
   createdAt   DateTime  @default(now())
   completedAt DateTime?
   mark        String?
+  emblemSeed  Int?
   profile     Profile?
   finalSeed   Int?
   finalDesign EmblemDesign? @relation(fields: [finalSeed], references: [seed])
@@ -52,12 +53,16 @@ model EmblemDesign {
   set      EmblemSet @relation(fields: [setId], references: [id])
   position Int
   journeys Journey[]
+  countries CountryEmblem[]
   @@unique([setId, position])
 }
 
 model Profile {
+  reference String @unique @default(dbgenerated("prvlg_reference('AUD'::text, nextval('prvlg_audience_ref_seq'::regclass))"))
   id             String    @id @db.Uuid
   journey        Journey   @relation(fields: [id], references: [id], onDelete: Cascade)
+  userId         String? @db.Uuid
+  user           User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   fullName       String
   lastName       String
   email          String
@@ -69,6 +74,7 @@ model Profile {
   createdAt      DateTime  @default(now())
   removedAt      DateTime?
   wishlistConfirmedAt DateTime?
+  @@index([userId])
 }
 
 model JournalEvent {
@@ -96,6 +102,7 @@ enum Collection {
 }
 
 model Product {
+  reference String @unique @default(dbgenerated("prvlg_reference('PRD'::text, nextval('prvlg_product_ref_seq'::regclass))"))
   id          String @id @default(uuid())
   collection  Collection
   sku         String @unique
@@ -105,49 +112,75 @@ model Product {
   garment     String?
   priceCents  Int
   stock       Int
+  categories  String[]
+  madeToOrder Boolean @default(false)
   published   Boolean @default(false)
+  previewOnly Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   lines       OrderLine[]
   @@index([collection, published])
 }
 
-model Customer {
-  id     String @id @default(uuid())
-  email  String @unique
-  orders StoreOrder[]
-}
-
 model StoreOrder {
+  reference String @unique @default(dbgenerated("prvlg_reference('ORD'::text, nextval('prvlg_order_ref_seq'::regclass))"))
   id          String @id @default(uuid())
   checkoutId  String
   collection  Collection
-  customerId  String
-  customer    Customer @relation(fields: [customerId], references: [id])
+  email       String
+  accountId   String? @db.Uuid
+  account     User? @relation(fields: [accountId], references: [id], onDelete: SetNull)
   name        String
   phone       String
   address     String
   status      String @default("Pending")
   paid        Boolean @default(false)
+  paidAt      DateTime?
   tracking    String @default("")
   totalCents  Int
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   lines       OrderLine[]
+  events      OrderEvent[]
   @@unique([checkoutId, collection])
   @@index([collection, createdAt])
+  @@index([accountId, createdAt])
+  @@index([paidAt])
+}
+
+enum OrderEventKind {
+  PLACED
+  STATUS_CHANGED
+  PAYMENT_CHANGED
+  TRACKING_CHANGED
+  SNAPSHOT
+}
+
+model OrderEvent {
+  id          String @id @default(uuid())
+  orderId     String
+  order       StoreOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind        OrderEventKind
+  status      String?
+  paid        Boolean?
+  tracking    String?
+  createdAt   DateTime @default(now())
+  @@index([orderId, createdAt])
 }
 
 model OrderLine {
   id            String @id @default(uuid())
   orderId       String
   order         StoreOrder @relation(fields: [orderId], references: [id])
-  productId     String
-  product       Product @relation(fields: [productId], references: [id])
+  productId     String?
+  product       Product? @relation(fields: [productId], references: [id], onDelete: Restrict)
   name          String
   sku           String
+  image         String?
   priceCents    Int
   quantity      Int
+  stockReserved Boolean @default(true)
+  categories    String[]
   configuration Json?
   journeyId     String? @db.Uuid
   journey       Journey? @relation(fields: [journeyId], references: [id])
@@ -155,11 +188,76 @@ model OrderLine {
   @@index([journeyId])
 }
 
-model StoreActivity {
-  id         String @id @default(uuid())
-  collection Collection
-  action     String
-  reference  String
-  createdAt  DateTime @default(now())
-  @@index([collection, createdAt])
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+enum AccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  reference String @unique @default(dbgenerated("prvlg_reference('CUS'::text, nextval('prvlg_customer_ref_seq'::regclass))"))
+  role         UserRole
+  id           String @id @default(uuid()) @db.Uuid
+  email        String @unique
+  passwordHash String
+  firstName    String @default("")
+  lastName     String @default("")
+  phone        String @default("")
+  status       AccountStatus @default(PENDING)
+  emblemSeed   Int?
+  emblemCode   String? @unique
+  origin       Json?
+  destination  Json?
+  createdAt    DateTime @default(now())
+  sessions     Session[]
+  cartItems    CartItem[]
+  heritageProfiles Profile[]
+  orders       StoreOrder[]
+  @@index([status, createdAt])
+}
+
+model CartItem {
+  userId        String @db.Uuid
+  user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key           String @db.Char(64)
+  productId     String
+  quantity      Int
+  configuration Json?
+  name          String
+  priceCents    Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@id([userId, key])
+  @@index([userId, createdAt])
+}
+
+model Session {
+  id           String @id @default(uuid()) @db.Uuid
+  userId       String @db.Uuid
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String @unique @db.Char(64)
+  expiresAt    DateTime
+  lastSeenAt   DateTime @default(now())
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model CustomerAuthLimit {
+  key      String @id
+  attempts Int @default(1)
+}
+
+model CountryEmblem {
+  code String @id
+  seed Int
+  design EmblemDesign @relation(fields: [seed], references: [seed])
 }

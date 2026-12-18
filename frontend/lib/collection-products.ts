@@ -84,6 +84,4 @@ export const COLLECTION_CATEGORIES = {
   Polos: ["polo-forest"],
   Henleys: ["henley-brick"],
   "Long sleeves": ["breton"],
-  Gents: ["oxford-sky", "hoodie-heather"],
-  Ladies: ["sweat-lilac", "cardigan-olive"],
 };

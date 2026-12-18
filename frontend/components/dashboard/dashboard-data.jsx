@@ -8,7 +8,7 @@ export const DashboardSearch = createContext('')
 export const useDashboardSearch = () => useContext(DashboardSearch)
 
 const EMPTY = {
-  overview: { metrics: { waitlist: 0, marks: 0, journeys: 0, completion: 0, corridors: 0 }, origins: [], corridors: [], signals: [] },
+  overview: { metrics: { audienceProfiles: 0, marks: 0, journeys: 0, completion: 0, corridors: 0 }, origins: [], corridors: [], signals: [] },
   audience: [], corridors: [], events: [],
 }
 const endpoints = {

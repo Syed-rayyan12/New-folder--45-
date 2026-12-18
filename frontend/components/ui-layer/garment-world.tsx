@@ -1,16 +1,17 @@
 'use client'
 
+import { requireCustomer } from '@/components/auth/customer-menu'
+
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ShoppingBag } from 'lucide-react'
 import { DEFAULT_MOCKUPS, GARMENT_COLORS } from '@/lib/mockups'
 import { useJourney } from '@/lib/store'
-import { formatPrice, track, useCommerce } from '@/lib/commerce-store'
+import { available, formatPrice, loadCatalog, useCommerce } from '@/lib/commerce-store'
 import {
   ADULT_SIZES, AUDIENCES, CHILD_SIZES, FITS, GARMENT_TYPES, PERSONALISED_GARMENTS,
   personalisationColorName, personalisationSchema, type Personalisation,
 } from '@/lib/personalisation'
 import { currentVisitId } from '@/lib/visitor-api'
-import { useFinalEmblem } from './use-final-emblem'
 import { CollectionCart } from './collection-cart'
 import { HeritageStory } from './heritage-story'
 import { GarmentPreview, preloadGarmentPreview } from './garment-preview'
@@ -52,32 +53,51 @@ function BackDesignTabs() {
   return <div className="mockup-back-design"><span>Back design</span><div role="group" aria-label="Back print design">
     <button type="button" aria-pressed={design === 'prvlg'} onClick={() => setDesign('prvlg')}>PRVLG</button>
     <button type="button" aria-pressed={design === 'monogram'} onClick={() => setDesign('monogram')}>Monogram</button>
+    <button type="button" aria-pressed={design === 'none'} onClick={() => setDesign('none')}>No back design</button>
   </div></div>
 }
 
-export function GarmentWorld({ transitioning, onBackToCollection, transition }: {
+export function GarmentWorld({ transitioning, onBackToCollection, transition, previewOnly = false }: {
+  previewOnly?: boolean
   transitioning: boolean
   onBackToCollection: () => void
   transition: (change: () => void) => void
 }) {
-  const { origin, destination, journeyId, emblemSeed, backDesign, backDesignColor, brandMonogramColor, monogramColor,
+  const { origin, destination, journeyId, countrySeed, backDesign, frontDesign, includeEmblem, backDesignColor, brandMonogramColor, monogramColor,
     setBackDesignColor, setBrandMonogramColor, setMonogramColor, setMockup } = useJourney()
   const visitId = currentVisitId()
-  const assignment = useFinalEmblem(journeyId,visitId)
-  const shoulderSeed = assignment?.seed ? -assignment.seed : emblemSeed
+  const shoulderSeed = countrySeed ? -countrySeed : 0
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Partial<Personalisation>>({})
   const [colorTarget, setColorTarget] = useState<keyof typeof TARGETS>('emblem')
+  const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState('')
   const [storyOpen, setStoryOpen] = useState(false)
+  const [view, setView] = useState<{ side: 'front' | 'back' }>()
   const heading = useRef<HTMLHeadingElement>(null)
   const storyTrigger = useRef<HTMLButtonElement>(null)
   const returningFromStory = useRef(false)
   const garment = draft.garment ? PERSONALISED_GARMENTS[draft.garment] : null
   const catalog = useCommerce(state => state.catalog)
-  const options = catalog.filter(p => p.collection === 'CUSTOM' && p.garment === draft.garment)
+  const loaded = useCommerce(state => state.loaded)
+  const custom = catalog.filter(p=>p.collection==='CUSTOM' && available(p)>0)
+  const choices = custom.filter(p=>p.categories.includes(draft.audience))
+  const options = choices.filter(p=>p.garment===draft.garment)
+  const unavailable = previewOnly ? [] : GARMENT_TYPES.filter(type=>!choices.some(p=>p.garment===type))
   const [variant, selectVariant] = useState('')
   const selected = options.find(p => p.id === variant) ?? options[0]
+  const initialized = useRef(false)
+  useEffect(()=>{
+    if (initialized.current || !catalog.length) return
+    initialized.current = true
+    const params = new URLSearchParams(window.location.search)
+    const product = catalog.find(p=>p.collection==='CUSTOM' && p.id===params.get('custom') && available(p)>0)
+    if (!product) return
+    const audience = product.categories.find(c=>c===params.get('category')) ??
+      (product.categories.length===1 ? product.categories[0] : undefined)
+    selectVariant(product.id)
+    setDraft({audience,garment: GARMENT_TYPES.find(g=>g===product.garment)})
+  },[catalog])
   const currentColor = { emblem: monogramColor, logo: backDesignColor, monogram: brandMonogramColor }[colorTarget]
   const setInk = { emblem: setMonogramColor, logo: setBackDesignColor, monogram: setBrandMonogramColor }[colorTarget]
 
@@ -89,14 +109,12 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
   }, [storyOpen, transitioning, step])
 
   const configuration = personalisationSchema.safeParse({
-    ...draft, journeyId, visitId,
-    emblemSeed, emblemColor: monogramColor, backDesign, logoColor: backDesignColor, monogramColor: brandMonogramColor,
+    ...draft, journeyId: includeEmblem ? journeyId ?? undefined : undefined, visitId: includeEmblem ? visitId ?? undefined : undefined,
+    includeEmblem, frontDesign: backDesign === 'none' ? frontDesign : backDesign === 'prvlg' ? 'monogram' : 'prvlg',
+    emblemSeed: countrySeed ?? 0, emblemColor: monogramColor, backDesign, logoColor: backDesignColor, monogramColor: brandMonogramColor,
   })
   const editing = step === 5 && configuration.success && garment?.asset != null
-  useEffect(() => {
-    if (editing && selected) track(selected.id,'Viewed')
-  }, [editing,selected?.id])
-  const canContinue = [draft.audience, draft.garment, draft.style && draft.fit, draft.size, draft.color][step]
+  const canContinue = [previewOnly ? draft.audience : choices.length, previewOnly ? draft.garment : selected, draft.style && draft.fit, draft.size, draft.color][step]
 
   const continueToNextStep = () => {
     if (step === 4) {
@@ -113,30 +131,46 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
     setDraft({})
     setStep(0)
     setColorTarget('emblem')
+    setView(undefined)
     setNotice('')
     heading.current?.focus()
   }
 
-  const addToBasket = () => {
-    if (!configuration.success) return
-    const basket = useCommerce.getState()
-    if (!selected || !selected.stock) return
-    if (!basket.addPersonalised(configuration.data, selected.id)) {
-      setNotice('This configuration has reached the basket quantity limit.')
-      return
+  const addToBasket = async () => {
+    if (adding || !await requireCustomer()) return
+    if (!configuration.success || (includeEmblem && !countrySeed) || !selected || !available(selected)) return
+    setAdding(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/customize/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(configuration.data),
+      })
+      const quote = await response.json()
+      if (!response.ok) throw new Error(quote.error || 'Could not price your garment.')
+      if (quote.productId !== selected.id || quote.priceCents !== selected.priceCents) {
+        await loadCatalog()
+        throw new Error('The price has changed. Review your selection and try again.')
+      }
+      const basket = useCommerce.getState()
+      if (!await basket.addPersonalised(configuration.data, quote.productId)) throw new Error(useCommerce.getState().cartError || 'Could not add your garment.')
+      setNotice('Added to basket.')
+      basket.setDrawerOpen(true)
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not add your garment.')
+    } finally {
+      setAdding(false)
     }
-    setNotice('Added to basket.')
-    basket.setDrawerOpen(true)
   }
 
-  if (!origin || !destination) return null
   if (storyOpen) return <HeritageStory asset={garment?.asset ?? DEFAULT_MOCKUPS[1]} seed={shoulderSeed} onBackToCollection={onBackToCollection} onBack={() => transition(() => {
     returningFromStory.current = true
     setStoryOpen(false)
   })} />
 
   return <section className="mockup-studio personalisation-studio" aria-label="Personalisation studio">
-    <CollectionCart onPersonaliseAnother={startAnother} />
+    {!previewOnly && <CollectionCart onPersonaliseAnother={startAnother} />}
     <button type="button" className="personalisation-collection-return" onClick={onBackToCollection}><ArrowLeft size={15} /> Back to Collection</button>
     <div className={`personalisation-layout ${editing ? 'personalisation-layout--editor' : 'personalisation-layout--setup'}`}>
       <ol className="personalisation-progress" aria-label="Personalisation progress">
@@ -150,10 +184,12 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
         <h1 ref={heading} tabIndex={-1}>{STEPS[step]}</h1>
       </header>}
       {!editing ? <div className="personalisation-selection" key={step}>
-        {step === 0 && <Options label="Clothing" options={AUDIENCES} value={draft.audience} onChange={audience => setDraft(previous => ({
+        {step === 0 && !previewOnly && !custom.length && <p role="status">{loaded ? 'Customisation options could not be loaded.' : 'Loading garment options...'}</p>}
+        {step === 0 && <Options label="Clothing" options={AUDIENCES} unavailable={previewOnly ? [] : AUDIENCES.filter(a=>!custom.some(p=>p.categories.includes(a)))} value={draft.audience} onChange={audience => setDraft(previous => ({
           ...previous, audience, size: audience === previous.audience ? previous.size : undefined,
+          garment:custom.some(p=>p.categories.includes(audience)&&p.garment===previous.garment)?previous.garment:undefined,
         }))} />}
-        {step === 1 && <Options label="Garment type" options={GARMENT_TYPES} unavailable={['Bottoms']} value={draft.garment} onChange={garmentType => {
+        {step === 1 && <Options label="Garment type" options={GARMENT_TYPES} unavailable={unavailable} value={draft.garment} onChange={garmentType => {
           const asset = PERSONALISED_GARMENTS[garmentType].asset
           if (asset) preloadGarmentPreview(asset)
           setDraft(previous => ({ ...previous, garment: garmentType, style: garmentType === previous.garment ? previous.style : undefined }))
@@ -181,14 +217,14 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
         </div>
       </div> : <div className="personalisation-editor">
         <div className="personalisation-preview">
-          <GarmentPreview key={garment.asset.id} asset={garment.asset} color={configuration.data.color} seed={shoulderSeed} replay={0} />
+          <GarmentPreview key={garment.asset.id} asset={garment.asset} color={configuration.data.color} seed={shoulderSeed} replay={0}
+            view={view} relaxed={configuration.data.fit === 'Relaxed'} />
         </div>
         <div className="personalisation-controls">
           <div className="personalisation-product-summary">
             <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>{STEPS[step]}</h1>
             <h2>{selected?.name ?? garment.name}</h2>
-            <p role="status">{assignment?.error ? 'Could not refresh the shoulder design. Retrying...' :
-              assignment?.seed ? 'Right shoulder - Final emblem #'+assignment.seed : 'Right shoulder - Preview pending final selection'}</p>
+            {includeEmblem && <p role="status">{countrySeed ? (draft.garment === 'Bottoms' ? 'Left leg' : 'Left arm') + ' · Heritage emblem #'+countrySeed : 'No emblem is assigned to this origin. You can continue without an emblem.'}</p>}
             {options.length > 1 && <select aria-label="Custom product" value={selected?.id} onChange={e=>selectVariant(e.target.value)}>
               {options.map(p=><option key={p.id} value={p.id}>{p.name} · {p.sku}</option>)}
             </select>}
@@ -196,6 +232,15 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
             <p>{draft.audience} · {draft.style} · {draft.fit} fit · {draft.size} · {personalisationColorName(configuration.data.color)}</p>
           </div>
           <BackDesignTabs />
+          <div role="group" aria-label="Garment view" className="mockup-back-design">
+            <button type="button" onClick={() => setView({ side: 'front' })}>Front view</button>
+            <button type="button" onClick={() => setView({ side: 'back' })}>Back view</button>
+          </div>
+          {backDesign === 'none' && <Options label={draft.garment === 'Bottoms' ? 'Front branding' : 'Left chest branding'} options={['prvlg', 'monogram'] as const}
+            names={{ prvlg: 'PRVLG HERITAGE', monogram: 'Monogram' }} value={frontDesign}
+            onChange={frontDesign => useJourney.setState({ frontDesign })} />}
+          {origin && destination && <label><input type="checkbox" checked={includeEmblem}
+            onChange={event => useJourney.setState({ includeEmblem: event.target.checked })} /> Include heritage emblem</label>}
           <Options<keyof typeof TARGETS> label="Artwork colour" options={['emblem', 'logo', 'monogram']} names={TARGETS} value={colorTarget} onChange={setColorTarget} />
           <div className="mockup-color-swatches" role="group" aria-label={TARGETS[colorTarget] + ' colour'}>
             {INK_COLORS.map(swatch => <button key={swatch.value} type="button" aria-label={swatch.name} title={swatch.name}
@@ -207,11 +252,10 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition }: 
             {colorTarget !== 'emblem' && <button type="button" className="mockup-match-emblem" onClick={() => setInk(monogramColor)}>Match emblem colour</button>}
           </div>
           <div className="personalisation-buy">
-            <strong>{selected?.stock ? formatPrice(selected.priceCents) : 'Unavailable'}</strong>
-            <button type="button" disabled={!selected?.stock} className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}>
-              <ShoppingBag size={22} strokeWidth={1.65} aria-hidden="true" />
-              <span aria-hidden="true">Add to basket</span>
-            </button>
+            {previewOnly ? <strong>Personalisation preview</strong> : <>
+              <strong>{selected && available(selected) ? formatPrice(selected.priceCents) : 'Unavailable'}</strong>
+              <button type="button" disabled={adding || !available(selected) || (includeEmblem && !countrySeed)} className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}><ShoppingBag size={18} aria-hidden="true" /> {adding ? 'Adding...' : 'Add to basket'}</button>
+            </>}
           </div>
           <p role="status">{notice}</p>
           <div className="personalisation-actions">

@@ -24,8 +24,19 @@ export function hasSameOrigin(request: Request) {
   const origin = request.headers.get('origin')
   if (!origin) return false
   const site = process.env.FRONTEND_ORIGIN?.trim().replace(/\/$/, '')
-  if (site) return origin === site
-  return ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000'].includes(origin)
+  if (site && origin === site) return true
+  if (process.env.NODE_ENV === 'production') return false
+
+  // Local development may be opened using either loopback address.
+  const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
+  try {
+    const expected = new URL(site || 'http://localhost:3000')
+    const received = new URL(origin)
+    return loopbackHosts.has(expected.hostname) && loopbackHosts.has(received.hostname) &&
+      received.origin === origin && received.protocol === expected.protocol && received.port === expected.port
+  } catch {
+    return false
+  }
 }
 
 export async function readBody<T>(request: Request, schema: z.ZodType<T>) {

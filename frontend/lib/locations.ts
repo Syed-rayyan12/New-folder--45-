@@ -22,6 +22,15 @@ export type Location = {
   statement: string
 }
 
+const legacyCountryCodes: Record<string, string> = {
+  GEO: 'GUY', KIN: 'JAM', LHE: 'PAK', KHI: 'PAK', LDN: 'GBR', BHX: 'GBR',
+  LOS: 'NGA', BOM: 'IND', POS: 'TTO',
+}
+
+export function originCountryCode(location: Location) {
+  return location.id.startsWith('place:') ? location.code : legacyCountryCodes[location.code] ?? location.code
+}
+
 /**
  * Edit, add or remove locations here. Everything else — globe points,
  * corridors, mark generation and the fallback selector — reads from this list.

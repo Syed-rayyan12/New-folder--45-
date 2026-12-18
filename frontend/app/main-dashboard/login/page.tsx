@@ -1,4 +1,4 @@
-import { DashboardLogin } from '@/components/dashboard/dashboard-login'
+import { AdminLogin } from '@/components/auth/admin-login'
 
 export const metadata = { title: 'Dashboard sign-in | PRVLG' }
 
@@ -16,5 +16,5 @@ export default async function LoginPage({ searchParams }: {
     }
   }
 
-  return <DashboardLogin destination={destination} />
+  return <AdminLogin destination={destination} />
 }

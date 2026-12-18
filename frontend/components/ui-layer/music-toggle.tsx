@@ -8,7 +8,8 @@ export function MusicToggle({ enabled = false }: { enabled?: boolean }) {
   const [off, setOff] = useState(false)
   useEffect(() => {
     if (!enabled) return
-    stopped.current = false
+    stopped.current = localStorage.getItem('prvlg-sound') === 'muted'
+    setOff(stopped.current)
     const track = new Audio('/images/new-prvlg-song.mp3')
     track.loop = true
     track.preload = 'auto'
@@ -32,8 +33,19 @@ export function MusicToggle({ enabled = false }: { enabled?: boolean }) {
     }
   }, [enabled])
   const turnOff = async () => {
-    if (!off) { stopped.current = true; audio.current?.pause(); setOff(true) }
-    else { stopped.current = false; try { await audio.current?.play(); setOff(false) } catch { setOff(true) } }
+    if (!off) {
+      stopped.current = true
+      audio.current?.pause()
+      localStorage.setItem('prvlg-sound', 'muted')
+      setOff(true)
+    } else {
+      stopped.current = false
+      try {
+        await audio.current?.play()
+        localStorage.removeItem('prvlg-sound')
+        setOff(false)
+      } catch { setOff(true) }
+    }
   }
   if (!enabled) return null
   return <div className="music-control"><button type="button" className={`music-toggle${off ? '' : ' is-playing'}`} onClick={turnOff} aria-label={off ? 'Turn on sound' : 'Turn off sound'} title={off ? 'Turn on sound' : 'Turn off sound'}>

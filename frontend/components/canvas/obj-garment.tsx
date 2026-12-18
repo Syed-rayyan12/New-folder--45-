@@ -61,6 +61,8 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const reduced=useJourney(s=>s.reducedMotion)
   const monogramColor=useJourney(s=>s.monogramColor)
   const backDesign=useJourney(s=>s.backDesign)
+  const frontDesign=useJourney(s=>s.frontDesign)
+  const includeEmblem=useJourney(s=>s.includeEmblem)
   const backDesignColor=useJourney(s=>s.backDesignColor)
   const brandMonogramColor=useJourney(s=>s.brandMonogramColor)
   const monogramArtwork=useLoader(TextureLoader,'/images/monogram-globe.png')
@@ -107,9 +109,10 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   const logo=useMemo(()=>printTexture(seed,backDesignColor,true,false,printResolution,anisotropy),[seed,backDesignColor,printResolution,anisotropy])
   const monogram=useMemo(()=>printTexture(seed,brandMonogramColor,true,false,printResolution,anisotropy,monogramArtwork.image),[seed,brandMonogramColor,printResolution,anisotropy,monogramArtwork])
   const back=backDesign==='monogram'?monogram:logo
-  const chest=backDesign==='monogram'?logo:monogram
-  const backGeometry=backDesign==='monogram'?prepared.backMonogram:prepared.back
-  const chestGeometry=backDesign==='prvlg'?prepared.chestMonogram:prepared.chest
+  const chestDesign = backDesign === 'none' ? frontDesign : backDesign === 'prvlg' ? 'monogram' : 'prvlg'
+  const chest=chestDesign==='prvlg'?logo:monogram
+  const backGeometry=backDesign==='none'?null:backDesign==='monogram'?prepared.backMonogram:prepared.back
+  const chestGeometry=chestDesign==='monogram'?prepared.chestMonogram:prepared.chest
   useLayoutEffect(()=>{onBounds?.(prepared.size)},[prepared,onBounds])
   useLayoutEffect(()=>{prepared.material.color.set(shade);invalidate()},[shade,prepared,invalidate])
   useEffect(()=>{
@@ -144,7 +147,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
   useEffect(()=>()=>{prepared.material.dispose()},[prepared])
   return <group position-x={prepared.shoulderOffset}>
     <primitive object={prepared.group} dispose={null}/>
-    {prepared.front&&<>
+    {includeEmblem&&prepared.front&&<>
       <mesh geometry={prepared.front} renderOrder={3} raycast={()=>{}}><meshBasicMaterial ref={glowMaterial} map={glow} color={luminousInk} transparent opacity={.22} blending={AdditiveBlending} depthWrite={false} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} toneMapped={false} clippingPlanes={[clip]}/></mesh>
       <mesh geometry={prepared.front} renderOrder={4} raycast={()=>{}}><meshBasicMaterial ref={coreMaterial} map={front} color={luminousInk} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-4} toneMapped={false} clippingPlanes={[clip]}/></mesh>
     </>}

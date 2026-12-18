@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Prisma } from '@prisma/client'
 import { db } from '@/backend/db'
 import { HttpError, readBody, uuid, type Handler } from '@/backend/http'
 
@@ -9,6 +10,12 @@ const setInput = z.object({
 })
 const assignment = z.object({ seed: z.int().positive(), previous: z.int().positive().nullable() })
 const designs = { orderBy: { position: 'asc' as const } }
+const countryCode = z.string().toUpperCase().regex(/^[A-Z]{3}$/)
+
+export async function countryEmblem(origin: unknown, client: Pick<Prisma.TransactionClient, 'countryEmblem'> = db) {
+  const code = z.object({ code: countryCode }).safeParse(origin)
+  return code.success ? client.countryEmblem.findUnique({ where: { code: code.data.code } }) : null
+}
 
 const create: Handler = async request => {
   const input = await readBody(request, setInput)
@@ -26,6 +33,30 @@ const create: Handler = async request => {
   }
 }
 
+const editSet: Handler = async (request, [id]) => {
+  const data = await readBody(request, setInput)
+  try {
+    return await db.emblemSet.update({ where: { id: z.coerce.number().int().positive().parse(id) }, data })
+  } catch (error) {
+    if ((error as { code?: string }).code === 'P2002') throw new HttpError(409, 'Choose a different set name.')
+    throw error
+  }
+}
+
+const deleteSet: Handler = async (_, [value]) => db.$transaction(async tx => {
+  const id = z.coerce.number().int().positive().parse(value)
+  const set = await tx.emblemSet.findUniqueOrThrow({ where: { id }, include: { designs: { select: { seed: true } } } })
+  const seeds = set.designs.map(design => design.seed)
+  const [countries, journeys, lines] = await Promise.all([
+    tx.countryEmblem.count({ where: { seed: { in: seeds } } }),
+    tx.journey.count({ where: { finalSeed: { in: seeds } } }),
+    tx.orderLine.count({ where: { printSeed: { in: seeds } } }),
+  ])
+  if (countries || journeys || lines) throw new HttpError(409, 'This set has assigned emblems or order artwork.')
+  await tx.emblemDesign.deleteMany({ where: { setId: id } })
+  return tx.emblemSet.delete({ where: { id }, select: { id: true } })
+})
+
 const assign: Handler = async (request, [id]) => {
   const { seed, previous } = await readBody(request, assignment)
   return db.$transaction(async tx => {
@@ -40,7 +71,6 @@ const assign: Handler = async (request, [id]) => {
       id:crypto.randomUUID(), category:'Generated Marks', title:'Final emblem assigned',
       description:label+' · '+id,
     }})
-    await tx.storeActivity.create({data:{collection:'CUSTOM',action:'Emblem assigned · '+label,reference:id}})
     return { seed }
   })
 }
@@ -54,8 +84,23 @@ const preview: Handler = async (request,[id]) => {
 }
 
 export const emblemRoutes: Record<string,Handler> = {
+  'GET heritage/emblems/:code': async (_, [code]) => {
+    const assignment = await countryEmblem({ code })
+    return { seed: assignment?.seed ?? null }
+  },
+  'GET dashboard/country-emblems': async () => db.countryEmblem.findMany({ orderBy: { code: 'asc' } }),
+  'DELETE dashboard/country-emblems/:code': async (_, [code]) =>
+    db.countryEmblem.delete({ where: { code: countryCode.parse(code) }, select: { code: true } }),
+  'PUT dashboard/country-emblems/:code': async (request, [value]) => {
+    const code = countryCode.parse(value)
+    const { seed } = await readBody(request, z.object({ seed: z.int().positive() }))
+    if (!await db.emblemDesign.findUnique({ where: { seed } })) throw new HttpError(404, 'Emblem design not found.')
+    return db.countryEmblem.upsert({ where: { code }, create: { code, seed }, update: { seed } })
+  },
   'GET dashboard/emblems': async () => db.emblemSet.findMany({include:{designs},orderBy:{id:'desc'}}),
   'POST dashboard/emblems':create,
+  'PATCH dashboard/emblem-sets/:id':editSet,
+  'DELETE dashboard/emblem-sets/:id':deleteSet,
   'PUT dashboard/emblems/:id':assign,
   'GET journeys/:id/emblem':preview,
 }

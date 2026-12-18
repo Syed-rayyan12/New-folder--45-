@@ -1,1 +1,1 @@
-export { POST } from '@/backend/auth/login'
+export { loginAdmin as POST } from '@/backend/modules/auth/admin.controller'

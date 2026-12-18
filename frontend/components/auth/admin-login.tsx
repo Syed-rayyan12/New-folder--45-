@@ -1,8 +1,10 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
 
-export function DashboardLogin({ destination }: { destination: string }) {
+export function AdminLogin({ destination }: { destination: string }) {
+  const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
@@ -23,7 +25,7 @@ export function DashboardLogin({ destination }: { destination: string }) {
         const data = await response.json().catch(() => null)
         throw new Error(data?.error || 'Sign-in failed. Try again.')
       }
-      window.location.replace(destination)
+      router.replace(destination)
     } catch (failure) {
       setError(failure instanceof Error && failure.message !== 'Failed to fetch' ? failure.message : 'Unable to reach the dashboard. Try again.')
       setPending(false)

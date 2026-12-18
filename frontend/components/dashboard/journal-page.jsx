@@ -1,20 +1,58 @@
-'use client'
+﻿'use client'
 
 import { useState } from 'react'
-import { CheckCheck, Hexagon, Route, TriangleAlert, Users } from 'lucide-react'
 import { useDashboard, useDashboardSearch } from './dashboard-data'
-import styles from '@/styles/dashboard/workspace-pages.module.css'
+import { RecordModal } from './record-modal'
+import styles from '@/styles/dashboard/store.module.css'
 
 export function JournalPage() {
-  const dashboardSearch = useDashboardSearch()
-  const {events,mutate}=useDashboard()
-  const [category,setCategory]=useState('All Activity'),[status,setStatus]=useState('All')
-  const filtered=events.filter(row=>(category==='All Activity'||row.category===category)&&(status==='All'||(status==='Unread'?row.unread:!row.unread))&&(!dashboardSearch||`${row.label} ${row.title} ${row.description}`.toLowerCase().includes(dashboardSearch.toLowerCase())))
-  const unread=events.filter(row=>row.unread).length
-  const markAll=()=>mutate('/dashboard/journal/read-all','POST')
-  return <div className={styles.page}><header className={styles.pageHead}><div><h1>JOURNAL ACTIVITY & NOTIFICATIONS</h1><p>A Live Record Of Audience Activity, Heritage Journeys And Platform Events.</p></div><button type="button" className={styles.markAll} onClick={markAll} disabled={unread===0}><CheckCheck size={14}/>{unread===0?'All Read':'Mark All as Read'}</button></header>
-    <section className={styles.metrics} aria-label="Journal summary"><div><h2>TOTAL EVENTS</h2><i/><strong>{events.length}</strong><p className={styles.mono}>All recorded activity</p></div><div><h2>UNREAD</h2><strong aria-live="polite">{unread}</strong><p>Require Attention</p></div><div><h2>AUDIENCE EVENTS</h2><strong>{events.filter(row=>row.category==='Audience').length}</strong><p>Journey And Waitlist Activity</p></div><div><h2>SYSTEM ALERTS</h2><strong>{events.filter(row=>row.category==='System Alerts').length}</strong><p>Platform Events Requiring Review</p></div></section>
-    <section className={styles.journalFilters} aria-label="Journal filters"><div><h2>CATEGORY</h2><div className={styles.categoryTabs} role="group" aria-label="Event category">{['All Activity','Audience','Corridors','Generated Marks','System Alerts'].map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>setCategory(value)}>{value}</button>)}</div></div><div className={styles.statusFilter}><span>Status</span><div className={styles.segmented} role="group" aria-label="Read status">{['All','Unread','Read'].map(value=><button type="button" key={value} aria-pressed={status===value} onClick={()=>setStatus(value)}>{value}</button>)}</div></div></section>
-    <section className={styles.journalTimeline}><header><h2>NOTIFICATION TIMELINE</h2><span>{filtered.length} events</span></header><ul>{filtered.map(row=>{const Icon=row.category==='System Alerts'?TriangleAlert:row.category==='Generated Marks'?Hexagon:row.category==='Corridors'?Route:Users;return <li key={row.id}><div className={styles.eventCopy}><span className={`${styles.eventCategory} ${row.category==='System Alerts'?styles.warning:''}`}><Icon size={12}/>{row.label}</span><h3 className={row.unread?styles.unreadTitle:''}>{row.unread&&<i/>}{row.title}</h3><p>{row.description}</p></div><div className={styles.eventStatus}><button type="button" className={row.unread?styles.unreadBadge:styles.readBadge} onClick={()=>mutate(`/dashboard/journal/${row.id}`,'PATCH',{unread:!row.unread})} aria-label={`Mark ${row.title} as ${row.unread?'read':'unread'}`}>{row.unread?'Unread':'Read'}</button><time dateTime={row.time}>{new Date(row.time).toLocaleString()}</time></div></li>})}</ul>{filtered.length===0&&<p className={styles.noEvents}>No events match the selected filters.</p>}</section>
-  </div>
+  const search = useDashboardSearch().trim().toLowerCase()
+  const { events, mutate, error } = useDashboard()
+  const [category, setCategory] = useState('')
+  const [status, setStatus] = useState('')
+  const [action, setAction] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const rows = events.filter(row => (!category || row.category === category) &&
+    (!status || row.unread === (status === 'unread')) &&
+    [row.title, row.description, row.category].join(' ').toLowerCase().includes(search))
+
+  async function save() {
+    setBusy(true)
+    try {
+      const path = '/dashboard/journal'
+      const success = action.mode === 'Mark all read' ? await mutate(path + '/read-all', 'POST') :
+        action.mode === 'Delete' ? await mutate(path + '/' + action.record.id, 'DELETE') :
+          await mutate(path + '/' + action.record.id, 'PATCH', { unread: !action.record.unread })
+      if (success) setAction(null)
+    } finally { setBusy(false) }
+  }
+
+  return <section className={styles.page}>
+    <header><h1>Journal</h1><button disabled={!events.some(event => event.unread)}
+      onClick={() => setAction({ mode: 'Mark all read' })}>Mark all as read</button></header>
+    <div className={styles.tabs}>
+      <label>Category <select value={category} onChange={event => setCategory(event.target.value)}>
+        <option value="">All activity</option>{['Audience', 'Corridors', 'Generated Marks', 'System Alerts'].map(value => <option key={value}>{value}</option>)}
+      </select></label>
+      <label>Status <select value={status} onChange={event => setStatus(event.target.value)}>
+        <option value="">All statuses</option><option value="read">Read</option><option value="unread">Unread</option>
+      </select></label>
+    </div>
+    {!action && error && <p role="alert">{error}</p>}
+    <div className={styles.scroll}><table><thead><tr><th>Event</th><th>Category</th><th>Recorded</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>{rows.map(record => <tr key={record.id}>
+        <td>{record.title}</td><td>{record.category}</td><td>{new Date(record.time).toLocaleString()}</td>
+        <td>{record.unread ? 'Unread' : 'Read'}</td>
+        <td>{['View', 'Edit', 'Delete'].map(mode => <button key={mode} onClick={() => setAction({ mode, record })}>{mode}</button>)}</td>
+      </tr>)}</tbody>
+    </table>{!rows.length && <p>No matching events.</p>}</div>
+    {action && <RecordModal title={action.mode === 'Mark all read' ? 'Mark all as read' : action.mode + ' notification'}
+      onClose={() => { if (!busy) setAction(null) }}>
+      {error && <p role="alert">{error}</p>}
+      {action.record && <><h3>{action.record.title}</h3><p>{action.record.description}</p></>}
+      {action.mode === 'Edit' && <button disabled={busy} onClick={save}>Mark as {action.record.unread ? 'read' : 'unread'}</button>}
+      {action.mode === 'Delete' && <><p>Permanently delete this notification?</p><button disabled={busy} onClick={save}>Delete notification</button></>}
+      {action.mode === 'Mark all read' && <button disabled={busy} onClick={save}>Mark all as read</button>}
+    </RecordModal>}
+  </section>
 }

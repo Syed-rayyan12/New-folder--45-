@@ -1,7 +1,5 @@
-import { MainDashboard } from '@/components/dashboard/main-dashboard'
-import { CollectionPage } from '@/components/dashboard/collection-page'
+import { redirect } from 'next/navigation'
 
-export const metadata = { title: 'Analytics | PRVLG' }
 export default function Page() {
-  return <MainDashboard activePage="Analytics"><CollectionPage page="Analytics" /></MainDashboard>
+  redirect('/main-dashboard/revenue')
 }

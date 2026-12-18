@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import ClothingRailHero from "@/components/ui/product-rail-gallery";
 import { useCommerce } from "@/lib/commerce-store";
 import { CartButton, CollectionCart, ProductPurchase } from "./collection-cart";
+import { COLLECTION_CATEGORIES, COLLECTION_PRODUCTS } from '@/lib/collection-products'
 import { DEFAULT_MOCKUPS } from "@/lib/mockups";
 import { useJourney } from "@/lib/store";
 import { GlobeReturn } from "./globe-return";
@@ -14,7 +15,19 @@ import { preloadGarmentPreview } from "./garment-preview";
 export function ClothingRailStage({ onContinue, onReturn, transitioning }: { onContinue: () => void; onReturn: () => void; transitioning: boolean }) {
   const products = useCommerce(state => state.products);
   const loaded = useCommerce(state => state.loaded);
-  const categories = useCommerce(state => state.categories);
+  const center = Math.floor(COLLECTION_PRODUCTS.length / 2);
+  const featured = products.find(product => product.sku === "DS-LILAC-CREW") ?? products.find(product => !product.previewOnly && product.stock > 0) ?? products[0];
+  const items = COLLECTION_PRODUCTS.map((item, index) => index === center && featured ? featured : item);
+  const detailItems = [...items, ...products.filter(product => !items.some(item => item.id === product.id))];
+  const categories = {
+    ...Object.fromEntries(Object.entries(COLLECTION_CATEGORIES).map(([name, ids]) => [
+      name, ids.map(id => id === COLLECTION_PRODUCTS[center].id && featured ? featured.id : id),
+    ])),
+    ...Object.fromEntries(['Men', 'Women', 'Children'].map(name => [
+      name, products.filter(product => product.categories.some(category => category === name)).map(product => product.id),
+    ])),
+  };
+  const purchasableIds = products.filter(product => !product.previewOnly).map(product => product.id);
   const selectedId=useJourney(s=>s.mockupId);
   const asset=DEFAULT_MOCKUPS.find(item=>item.id===selectedId)??DEFAULT_MOCKUPS[0];
   const host=useRef<HTMLDivElement>(null);
@@ -38,13 +51,17 @@ export function ClothingRailStage({ onContinue, onReturn, transitioning }: { onC
     <CollectionCart />
     <GlobeReturn onReturn={onReturn} />
     {products.length ? <ClothingRailHero
-      key={products.map(p=>p.id).join(',')}
-      items={products}
+      key={featured?.id}
+      items={items}
+      detailItems={detailItems}
+      purchasableIds={purchasableIds}
+      availableIndex={center}
+      centerFaceControls
       productCategories={categories}
       entrancePending={transitioning}
       slideInDetails
       detailAction={<CartButton />}
-      renderPurchase={(item, getSource) => <ProductPurchase key={item.id} id={item.id} getSource={getSource} />}
+      renderPurchase={(item, getSource) => purchasableIds.includes(item.id) ? <ProductPurchase key={item.id} id={item.id} getSource={getSource} /> : <p className="rail-locked-preview">Coming soon</p>}
       hanger="none"
       eyebrow="DARK SEED · READY TO WEAR"
       heading="Dark Seed"

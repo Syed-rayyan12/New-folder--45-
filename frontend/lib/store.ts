@@ -1,10 +1,8 @@
 import { create } from 'zustand'
 import type { ClientCoordinates } from './client-location'
 import type { ClientProfile,ClientLocationSource } from './client-profile'
-import { getLocation, type LocationId } from './locations'
+import { getLocation, originCountryCode, type LocationId } from './locations'
 import { wrapGarment, type WorldSection } from './garment-world'
-import { hashString } from './mark'
-import { SACRED_FAMILIES } from './sacred-emblem'
 import { GALAXY_BACKGROUNDS } from './galaxy-backgrounds'
 import type { MapView } from './geo'
 import { journeySelection, type JourneyStep } from './journey-flow'
@@ -40,8 +38,10 @@ type JourneyState = {
   retryJourneySave: () => void
   mockupId: string
   mockupColor: string
-  backDesign: 'prvlg' | 'monogram'
-  setBackDesign: (design: 'prvlg' | 'monogram') => void
+  backDesign: 'prvlg' | 'monogram' | 'none'
+  setBackDesign: (design: 'prvlg' | 'monogram' | 'none') => void
+  frontDesign: 'prvlg' | 'monogram'
+  includeEmblem: boolean
   backDesignColor: string
   setBackDesignColor: (color: string) => void
   brandMonogramColor: string
@@ -67,6 +67,7 @@ type JourneyState = {
   isMobile: boolean
   emblemReady: boolean
   emblemSeed: number
+  countrySeed: number | null
   emblemGeneration: number
   backgroundId: string
   backgroundStatus: 'ready' | 'loading' | 'error'
@@ -98,7 +99,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
     const { journeyId, origin, destination, emblemReady, emblemSeed } = get()
     if (!journeyId || !origin) return
     const save = emblemReady
-      ? saveJourneyMark(journeyId, 'PRVLG-' + emblemSeed.toString(16).toUpperCase().padStart(8, '0'))
+      ? saveJourneyMark(journeyId, emblemSeed)
       : saveJourneyPlaces(journeyId, origin, destination)
     void save.then(
       () => { if (get().journeyId === journeyId) set({ journeySaveError: '' }) },
@@ -123,6 +124,8 @@ export const useJourney = create<JourneyState>((set, get) => ({
   mockupId: 'original-tshirt',
   mockupColor: '#171b19',
   backDesign: 'prvlg',
+  frontDesign: 'monogram',
+  includeEmblem: true,
   setBackDesign: (backDesign) => set({backDesign}),
   backDesignColor: '#f2f0e8',
   setBackDesignColor: (backDesignColor) => set({backDesignColor}),
@@ -149,6 +152,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
   isMobile: false,
   emblemReady: false,
   emblemSeed: 0,
+  countrySeed: null,
   emblemGeneration: 0,
   backgroundId: GALAXY_BACKGROUNDS[0].id,
   backgroundStatus: 'ready',
@@ -169,26 +173,15 @@ export const useJourney = create<JourneyState>((set, get) => ({
   setStage: (stage) => {
     if (stage === 'reveal' && get().journeyStep !== 'connected') return
     if (stage === 'reveal' && !get().clientProfile) {get().requestEmblem();return}
-    if ((stage === 'reveal' || stage === 'rail' || stage === 'garment' || stage === 'world') && (!get().origin || !get().destination)) return
+    if ((stage === 'reveal' || stage === 'rail' || stage === 'garment') && (!get().origin || !get().destination)) return
     const current = get()
     const creating = stage === 'reveal' && current.stage !== 'reveal'
-    const freshSeed = creating ? hashString(`${current.origin}|${current.destination}|${current.emblemGeneration+1}|${globalThis.crypto.getRandomValues(new Uint32Array(1))[0]}`) : current.emblemSeed
-    // Cycle the design family while varying details within it on each creation.
-    // Seven is coprime with 24: vary the starting family and visit every design
-    // before repeating, rather than serving similar petal designs in a row.
-    const family=current.emblemGeneration===0 ? freshSeed % SACRED_FAMILIES.length : (current.emblemSeed % SACRED_FAMILIES.length + 7) % SACRED_FAMILIES.length
-    const seedBlocks=Math.floor(0x100000000/SACRED_FAMILIES.length)
-    const emblemSeed = creating ? ((freshSeed % seedBlocks)*SACRED_FAMILIES.length + family) : current.emblemSeed
+    const emblemSeed = creating ? current.countrySeed ?? 0 : current.emblemSeed
     set({ stage, hovered: null, ...(creating ? { emblemSeed, emblemGeneration:current.emblemGeneration+1, emblemReady: false, garmentIndex: 0, worldSection: 'Collection' as const } : {}) })
   },
   selectLocation: (id) => {
     const s = get()
     if (s.stage === 'reveal' || s.stage === 'rail' || s.stage === 'garment' || s.stage === 'world') return
-    if (s.journeyStep === 'destination' && s.origin) {
-      const from = getLocation(s.origin)
-      const to = getLocation(id)
-      if (from.lat === to.lat && from.lng === to.lng) return
-    }
     const selection = journeySelection(s.journeyStep, id, s.origin)
     if (selection) {
       const newJourney = Boolean(s.clientProfile)
@@ -198,10 +191,20 @@ export const useJourney = create<JourneyState>((set, get) => ({
         ...(newJourney ? { clientProfile: null, profileLocationSource: null } : {}),
       })
       get().retryJourneySave()
+      if (s.journeyStep === 'origin') {
+        const code = originCountryCode(getLocation(id))
+        set({ countrySeed: null })
+        if (/^[A-Z]{3}$/.test(code)) {
+          void fetch('/api/heritage/emblems/' + code, { cache: 'no-store' })
+            .then(response => response.ok ? response.json() : { seed: null })
+            .then(({ seed }) => { if (get().origin === id) set({ countrySeed: seed }) })
+            .catch(() => {})
+        }
+      }
     }
   },
   setHovered: (hovered) => set({ hovered }),
   setLighting: (lighting) => set({ lighting }),
   setEnvironment: (env) => set(env),
-  restart: () => set({ profileOpen:false, clientProfile: null, profileLocationSource: null, journeyId: null, journeySaveError: '', mapView: 'globe', editorOpen: false, journeyStep: 'origin', stage: 'q1', origin: null, destination: null, hovered: null, lighting: 'night', emblemReady: false, garmentIndex: 0, worldSection: 'Collection' }),
+  restart: () => set({ profileOpen:false, clientProfile: null, profileLocationSource: null, journeyId: null, journeySaveError: '', mapView: 'globe', editorOpen: false, journeyStep: 'origin', stage: 'q1', origin: null, destination: null, hovered: null, lighting: 'night', countrySeed: null, emblemReady: false, garmentIndex: 0, worldSection: 'Collection' }),
 }))

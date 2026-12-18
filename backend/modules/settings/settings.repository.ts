@@ -6,3 +6,4 @@ export const readPreferences = () => db.dashboardSettings.findUnique({ where: { 
 export const savePreferences = (data: Preferences) => db.dashboardSettings.upsert({
   where: { id: 'dashboard' }, create: { id: 'dashboard', ...data }, update: data, select,
 })
+export const deletePreferences = () => db.dashboardSettings.deleteMany({ where: { id: 'dashboard' } })

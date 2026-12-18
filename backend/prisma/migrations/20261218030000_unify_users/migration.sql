@@ -1,0 +1,13 @@
+BEGIN;
+CREATE TYPE "UserRole" AS ENUM ('ADMIN', 'CUSTOMER');
+ALTER TABLE "CustomerAccount" RENAME TO "User";
+ALTER TABLE "User" ADD COLUMN "role" "UserRole" NOT NULL DEFAULT 'CUSTOMER';
+ALTER INDEX "CustomerAccount_email_key" RENAME TO "User_email_key";
+ALTER INDEX "CustomerAccount_approvedAt_createdAt_idx" RENAME TO "User_approvedAt_createdAt_idx";
+ALTER TABLE "User" RENAME CONSTRAINT "CustomerAccount_pkey" TO "User_pkey";
+ALTER TABLE "StoreOrder" ADD COLUMN "email" TEXT;
+UPDATE "StoreOrder" AS o SET "email" = c."email" FROM "Customer" AS c WHERE c."id" = o."customerId";
+ALTER TABLE "StoreOrder" ALTER COLUMN "email" SET NOT NULL;
+ALTER TABLE "StoreOrder" DROP COLUMN "customerId";
+DROP TABLE "Customer";
+COMMIT;

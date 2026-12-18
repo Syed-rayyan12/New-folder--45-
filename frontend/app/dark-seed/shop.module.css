@@ -11,3 +11,7 @@
 .grid h2{font-size:22px;margin-top:18px}
 .grid small{margin:6px 0;font:11px monospace}
 .grid article>div{margin-top:auto}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0}
+.tabs a,.tabs button{cursor:pointer;border:1px solid #425447;color:#c6d7ca;padding:9px 16px;border-radius:25px;font-size:14px}
+.tabs [aria-pressed=true],.tabs [aria-current=page]{background:#b3ef97;color:#122016;border-color:#b3ef97}
+.grid strong{display:block;margin-bottom:14px}

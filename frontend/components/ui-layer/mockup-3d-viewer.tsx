@@ -3,63 +3,30 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { MathUtils, PerspectiveCamera, Spherical, TextureLoader } from 'three'
+import { MathUtils, PerspectiveCamera, TextureLoader } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { ObjGarment } from '../canvas/obj-garment'
 import type { MockupAsset } from '@/lib/mockups'
-import { useJourney } from '@/lib/store'
 
 export function preloadMockupModel(src: string) {
   useLoader.preload(GLTFLoader, src)
   useLoader.preload(TextureLoader, '/images/monogram-globe.png')
 }
 
-function StudioOrbit({ active, distance }: { active: boolean; distance: number }) {
-  const design = useJourney(state => state.backDesign)
-  const reduced = useJourney(state => state.reducedMotion)
-  const previous = useRef(design)
-  const turn = useRef<{ from: Spherical; yaw: number; elapsed: number } | null>(null)
-  const pose = useRef(new Spherical())
-  const { camera, invalidate } = useThree()
-
+function StudioOrbit({ active, distance, view }: { active: boolean; distance: number; view?: { side: 'front' | 'back' } }) {
+  const { camera, controls, invalidate } = useThree()
   useEffect(() => {
-    const changed = previous.current !== design
-    previous.current = design
-    if (!active) turn.current = null
-    if (!active || !changed) return
-
-    const from = new Spherical().setFromVector3(camera.position)
-    const yaw = Math.atan2(Math.sin(Math.PI - from.theta), Math.cos(Math.PI - from.theta))
-    if (reduced || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      turn.current = null
-      camera.position.set(0, 0, -from.radius)
-      camera.lookAt(0, 0, 0)
-    } else {
-      turn.current = { from, yaw, elapsed: 0 }
-    }
-    invalidate()
-  }, [active, camera, design, invalidate, reduced])
-
-  useFrame((_, delta) => {
-    const motion = turn.current
-    if (!motion) return
-    motion.elapsed += Math.min(delta, .033)
-    const progress = MathUtils.smoothstep(motion.elapsed, 0, .65)
-    pose.current.set(
-      motion.from.radius,
-      MathUtils.lerp(motion.from.phi, Math.PI / 2, progress),
-      motion.from.theta + motion.yaw * progress,
-    )
-    camera.position.setFromSpherical(pose.current)
+    if (!view) return
+    const radius = camera.position.length()
+    camera.position.set(0, 0, view.side === 'back' ? -radius : radius)
     camera.lookAt(0, 0, 0)
-    if (progress < 1) invalidate()
-    else turn.current = null
-  })
-
+    if (controls && 'update' in controls && typeof controls.update === 'function') controls.update()
+    invalidate()
+  }, [camera, controls, invalidate, view])
   return <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom
     minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15}
     enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}
-    onStart={() => { turn.current = null }} />
+    />
 }
 
 function HoverCamera({ host, distance, view }: {
@@ -177,7 +144,7 @@ function FitCamera({assetId,reset,bounds,onFit}:{assetId:string;reset:number;bou
   return null
 }
 
-export default function Mockup3DViewer({asset,color,seed,replay,active=true,hoverView}:{asset:MockupAsset;color:string;seed:number;replay:number;active?:boolean;hoverView?:'front'|'back'}) {
+export default function Mockup3DViewer({asset,color,seed,replay,active=true,hoverView,view,relaxed=false}:{asset:MockupAsset;color:string;seed:number;replay:number;active?:boolean;hoverView?:'front'|'back';view?:{side:'front'|'back'};relaxed?:boolean}) {
   const host=useRef<HTMLDivElement>(null)
   const [attempt,setAttempt]=useState(0),[reset,setReset]=useState(0),[distance,setDistance]=useState(6)
   const [bounds,setBounds]=useState<[number,number,number]>([2.8,2.8,1.2])
@@ -220,11 +187,13 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
         <ambientLight intensity={.7}/><hemisphereLight args={['#eeeeee','#303030',1.5]}/>
         <directionalLight position={[3,4,5]} intensity={2.4}/><directionalLight position={[-4,2,1]} intensity={1.1}/><directionalLight position={[1,3,-4]} intensity={2}/>
         <Suspense fallback={null}>
-          <ObjGarment key={assetId} asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={setBounds}/>
+          <group scale={relaxed ? [1.08, 1, 1.06] : [1, 1, 1]}>
+            <ObjGarment key={assetId} asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={setBounds}/>
+          </group>
           <FirstModelFrame key={`first-frame-${assetId}`} onReady={modelReady}/>
         </Suspense>
         <FitCamera assetId={assetId} reset={reset} bounds={bounds} onFit={setDistance}/>
-        {hoverView ? <HoverCamera host={host} distance={distance} view={hoverView}/> : <StudioOrbit active={active} distance={distance}/>}
+        {hoverView ? <HoverCamera host={host} distance={distance} view={hoverView}/> : <StudioOrbit active={active} distance={distance} view={view}/>}
       </Canvas>
     </ModelBoundary>
   </div>

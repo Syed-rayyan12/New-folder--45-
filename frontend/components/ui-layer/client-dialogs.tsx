@@ -77,16 +77,16 @@ export function ClientDialogs({enabled}:{enabled:boolean}){
       <small>With your permission, PRVLG saves your coordinates with this visit. BigDataCloud uses them to find your city.</small>
     </dialog>
     <dialog ref={profileDialog} className="client-dialog client-simple client-profile-dialog" aria-labelledby="client-profile-title" onCancel={closeProfile}>
-      <button type="button" className="client-dialog-close" aria-label="Close wishlist details" onClick={closeProfile}><DialogIcon name="close"/></button>
-      <span className="client-simple-kicker">PRVLG / WISHLIST</span>
+      <button type="button" className="client-dialog-close" aria-label="Close heritage details" onClick={closeProfile}><DialogIcon name="close"/></button>
+      <span className="client-simple-kicker">PRVLG / HERITAGE PROFILE</span>
       <h2 id="client-profile-title">Make it yours.</h2><p>Add your details before we create your emblem.</p>
       {profileOpen&&<form onSubmit={submit} noValidate>
         <div className="client-name-row">{field('fullName','Full name','text','name','Your full name')}{field('lastName','Last name','text','family-name','Your last name')}</div>
         {field('email','Email address','email','email','you@example.com')}
         {field('phone','Phone number','tel','tel','+ Country code and number')}
         {field('location','Your current location','text','address-level2','City, country or coordinates')}
-        <p className="client-consent">PRVLG saves your details and selected places with your wishlist entry.</p>
-        <label className="client-consent"><input type="checkbox" checked={contactConsent} onChange={event => setContactConsent(event.target.checked)} /> PRVLG may contact me about my wishlist.</label>
+        <p className="client-consent">PRVLG saves your details and selected places with your heritage profile.</p>
+        <label className="client-consent"><input type="checkbox" checked={contactConsent} onChange={event => setContactConsent(event.target.checked)} /> PRVLG may contact me about my heritage profile.</label>
         {saveError&&<p className="client-field-error" role="alert">{saveError}</p>}
         <button type="submit" className="client-primary" disabled={saving}><span>{saving?'Saving your details...':'Continue to my emblem'}</span><DialogIcon name="arrow"/></button>
       </form>}

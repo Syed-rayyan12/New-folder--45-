@@ -11,7 +11,6 @@ export const audienceEdit = z.object({
   region: z.string().trim().min(1).max(180),
   city: z.string().trim().min(1).max(180),
   country: z.string().trim().min(1).max(180),
-  stage: z.enum(['Waitlist', 'Left after mark', 'Left after destination']),
   source: z.string().trim().min(1).max(120),
   consent: z.boolean(),
 })

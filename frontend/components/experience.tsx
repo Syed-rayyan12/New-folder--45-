@@ -1,9 +1,9 @@
-﻿'use client'
+'use client'
 
 import dynamic from 'next/dynamic'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { ArrowLeft, Globe2, Map, RotateCcw, Plus, Minus, Maximize2, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { ArrowLeft, RotateCcw, Plus, Minus, Maximize2, X } from 'lucide-react'
 import { useJourney } from '@/lib/store'
 import { useEnvironment } from '@/lib/use-environment'
 import { BrandIntro } from './ui-layer/brand-intro'
@@ -17,8 +17,9 @@ import { GarmentWorld } from './ui-layer/garment-world'
 import { preloadGarmentPreview } from './ui-layer/garment-preview'
 import { JourneyNarrative } from './ui-layer/journey-reveal'
 import { usePageTransitions } from './ui-layer/page-transitions'
+import { clearJourneyDraft, journeyDraft, locationFromPlace } from '@/lib/customer-journey'
+import { CustomerMenu } from './auth/customer-menu'
 import { GalaxyBackdrop } from './ui-layer/galaxy-backdrop'
-import { FlatWorldMap } from './ui-layer/flat-world-map'
 
 const SceneCanvas = dynamic(() => import('./canvas/scene-canvas'), { ssr: false })
 const ClothingRailStage = dynamic(() => import('./ui-layer/clothing-rail-stage').then(module=>module.ClothingRailStage), { ssr: false })
@@ -31,8 +32,7 @@ function JourneySaveNotice() {
 }
 
 export function Experience() {
-  const root=useRef<HTMLElement>(null)
-  const switching=useRef(false)
+  const restored = useRef(false)
   const [expanded, setExpanded] = useState(false)
   const expandTrigger = useRef<HTMLButtonElement>(null)
   const expandedView = useRef<HTMLDivElement>(null)
@@ -41,27 +41,30 @@ export function Experience() {
   const [brandCanvas,setBrandCanvas]=useState<HTMLCanvasElement|null>(null)
   useEffect(()=>{const canvas=getCompletedLogoCanvas();if(canvas)setBrandCanvas(canvas)},[])
   const webgl = useEnvironment()
-  const { stage, ready, setReady, setStage, emblemReady, emblemSeed, origin, destination, mockupId, reducedMotion, mapView, setMapView, zoomMap } = useJourney()
+  const { stage, ready, setReady, setStage, emblemReady, emblemSeed, origin, destination, mockupId, reducedMotion, zoomMap } = useJourney()
   const inWorld = stage === 'world'
   const transferring = stage === 'garment'
   const onRail = stage === 'rail'
   const revealed = stage === 'reveal' || onRail || transferring || inWorld
-  const flat = mapView === 'flat' && !revealed
   const from = origin ? getLocation(origin).name : ''
   const to = destination ? getLocation(destination).name : ''
-  const journeySplash = emblemReady && from && to ? { origin: from, destination: to, seed: emblemSeed } : undefined
+  const journeySplash = emblemReady && from && to && emblemSeed ? { origin: from, destination: to, seed: -emblemSeed } : undefined
   const { run, transitioning, overlay } = usePageTransitions(reducedMotion, journeySplash)
   const transitionTo = useCallback((target: 'q2' | 'rail' | 'world') => {
     run(() => setStage(target))
   }, [run, setStage])
   const enterCollection = useCallback(() => transitionTo('rail'), [transitionTo])
   const enterStudio = useCallback(() => transitionTo('world'), [transitionTo])
+  const finishJourney = useCallback(() => {
+    if (new URLSearchParams(window.location.search).has('custom')) enterStudio()
+    else enterCollection()
+  }, [enterStudio,enterCollection])
   const returnToGlobe = useCallback(() => transitionTo('q2'), [transitionTo])
   useEffect(() => {
     if (stage !== 'reveal' || !emblemReady) return
     preloadGarmentPreview(DEFAULT_MOCKUPS.find(asset => asset.id === mockupId) ?? DEFAULT_MOCKUPS[0])
   }, [emblemReady, mockupId, stage])
-  useEffect(() => { if (flat || revealed) setExpanded(false) }, [flat, revealed])
+  useEffect(() => { if (revealed) setExpanded(false) }, [revealed])
   useEffect(() => {
     if (!expanded) return
     const previousOverflow = document.body.style.overflow
@@ -69,43 +72,38 @@ export function Experience() {
     const frame = requestAnimationFrame(() => expandedView.current?.querySelector<HTMLButtonElement>('button')?.focus())
     return () => { cancelAnimationFrame(frame); document.body.style.overflow = previousOverflow; expandTrigger.current?.focus({ preventScroll: true }) }
   }, [expanded])
-  const switchView=async(view:'globe'|'flat')=>{
-    if(view===mapView||switching.current)return
-    if(reducedMotion){setMapView(view);return}
-    switching.current=true
-    // Yield for the retained scene's commit without waiting for a suppressed paint.
-    const update=async()=>{
-      flushSync(()=>setMapView(view))
-      await new Promise<void>(resolve=>window.setTimeout(resolve,32))
-    }
-    try {
-      if(typeof document.startViewTransition==='function'){
-        const transition=document.startViewTransition(update)
-        void transition.ready.catch(()=>{})
-        await transition.finished
-      }else if(root.current){
-        const out=root.current.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'})
-        await out.finished
-        await update()
-        const incoming=root.current.animate([{opacity:0},{opacity:1}],{duration:400,easing:'cubic-bezier(.22,1,.36,1)'})
-        out.cancel()
-        await incoming.finished
-      }else await update()
-    }catch{setMapView(view)}finally{switching.current=false}
-  }
-  // Start every page visit in 3D, including returns from a previously selected map.
-  useLayoutEffect(() => { setMapView('globe') }, [setMapView])
   useEffect(() => { useJourney.getState().setLighting('night') }, [])
   useEffect(() => { if (webgl === false) setReady() }, [webgl, setReady])
   useEffect(()=>{if(stage!=='intro'&&!introComplete)setIntroComplete(true)},[stage,introComplete])
   useEffect(() => { if (introComplete && stage === 'intro') setStage('q1') }, [introComplete, stage, setStage])
   useEffect(() => {
+    if (!introComplete || stage !== 'q1' || restored.current) return
+    restored.current = true
+    fetch('/api/customer/profile', { cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(profile => {
+      if (!profile || useJourney.getState().origin) return
+      const journey = journeyDraft() ?? (profile.origin && profile.destination ? profile : null)
+      if (!journey) return
+      const state = useJourney.getState()
+      state.selectLocation(locationFromPlace(journey.origin))
+      state.selectLocation(locationFromPlace(journey.destination))
+      clearJourneyDraft()
+    }).catch(() => {})
+  }, [introComplete, stage])
+  useEffect(() => {
+    if (!introComplete || stage !== 'q1') return
+    const params = new URLSearchParams(window.location.search)
+    if (params.has('custom') && params.get('emblem') === 'none') {
+      useJourney.setState({ includeEmblem: false })
+      setStage('world')
+    }
+  }, [introComplete, stage, setStage])
+  useEffect(() => {
     if (stage !== 'garment') return
     const timer = window.setTimeout(() => setStage('world'), reducedMotion ? 300 : 2800)
     return () => window.clearTimeout(timer)
   }, [stage, reducedMotion, setStage])
-  return <main ref={root} className={`cosmic-experience guided-experience${!revealed ? ' is-map-stage' : ''}${flat?' is-flat-layout':''}${inWorld||transferring?' is-garment-world':''}${onRail?' is-rail-stage':''}`} data-lighting="night">
-    <BrandIntro ready={ready} complete={introComplete} onTextureReady={setBrandCanvas} onComplete={()=>{setMapView('globe');setIntroComplete(true);setLogoDocked(true)}}/>
+  return <main className={`cosmic-experience guided-experience${!revealed ? ' is-map-stage' : ''}${inWorld||transferring?' is-garment-world':''}${onRail?' is-rail-stage':''}`} data-lighting="night">
+    <BrandIntro ready={ready} complete={introComplete} onTextureReady={setBrandCanvas} onComplete={()=>{setIntroComplete(true);setLogoDocked(true)}}/>
     {webgl!==null&&<GalaxyBackdrop/>}
     <div ref={expandedView} className={`globe-view-container${expanded ? ' is-expanded' : ''}`} role={expanded ? 'dialog' : undefined} aria-modal={expanded ? true : undefined} aria-label={expanded ? 'Expanded globe explorer' : undefined} onKeyDown={event => {
       if (!expanded) return
@@ -119,9 +117,8 @@ export function Experience() {
     }}>
       {expanded && <button type="button" className="expanded-globe-close" onClick={() => setExpanded(false)} aria-label="Close expanded globe"><X size={19}/></button>}
       {expanded && <div className="expanded-globe-zoom-controls" role="group" aria-label="Expanded globe zoom"><button type="button" aria-label="Zoom in expanded globe" title="Zoom in" onClick={() => zoomMap('in')}><Plus size={19}/></button><button type="button" aria-label="Zoom out expanded globe" title="Zoom out" onClick={() => zoomMap('out')}><Minus size={19}/></button></div>}
-      <div className={`cosmic-canvas globe-scene${flat||onRail?' is-inactive':''}`} inert={!introComplete||flat||onRail} aria-hidden={flat||onRail}>{webgl&&<SceneCanvas expanded={expanded} active={!flat&&!onRail} showBrand={!revealed} brandCanvas={brandCanvas} brandVisible={introComplete}/>}</div>
+      <div className={`cosmic-canvas globe-scene${onRail?' is-inactive':''}`} inert={!introComplete||onRail} aria-hidden={onRail}>{webgl&&<SceneCanvas expanded={expanded} active={!onRail} showBrand={!revealed} brandCanvas={brandCanvas} brandVisible={introComplete}/>}</div>
     </div>
-    {flat&&<div className="cosmic-canvas flat-scene" inert={!introComplete}><section className="flat-map-viewport" aria-label="Flat world map"><FlatWorldMap/></section></div>}
     {!inWorld&&!transferring&&!onRail&&<div className="space-vignette"/>}
     <ClientDialogs enabled={introComplete && !expanded}/>
     <JourneySaveNotice/>
@@ -131,18 +128,21 @@ export function Experience() {
         {introComplete && emblemReady && <button type="button" className="personalisation-collection-return map-collection-return" onClick={enterCollection}><ArrowLeft size={15} /> Back to Collection</button>}
 
         {introComplete && <GuidedJourney canReveal={Boolean(webgl && ready)} />}
-        <div className="map-top-controls">
+        {logoDocked && introComplete && <div className="map-top-controls">
         <div className="map-secondary-controls">
         {webgl&&<div className="map-zoom-controls" role="group" aria-label="Map zoom and reset controls"><button type="button" aria-label="Zoom in" title="Zoom in" onClick={()=>zoomMap('in')}><Plus size={16}/></button><button type="button" aria-label="Zoom out" title="Zoom out" onClick={()=>zoomMap('out')}><Minus size={16}/></button><button type="button" aria-label="Reset map view" title="Reset map view" onClick={()=>zoomMap('reset')}><RotateCcw size={14}/></button></div>}
-        {!flat && webgl && <button ref={expandTrigger} type="button" className="globe-expand-button" onClick={() => setExpanded(true)} aria-haspopup="dialog"><Maximize2 size={15}/><span>Expand globe</span></button>}
-        </div></div>
+        <a className="globe-expand-button" href="/collection">Shop collections</a>
+        {webgl && <button ref={expandTrigger} type="button" className="globe-expand-button" onClick={() => setExpanded(true)} aria-haspopup="dialog"><Maximize2 size={15}/><span>Expand globe</span></button>}
+        <CustomerMenu inline onHome />
+        </div></div>}
       </>}
-      {stage === 'reveal' && emblemReady && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={enterCollection} />}
-      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onBackToCollection={enterCollection} transition={run} />}
+      {stage === 'reveal' && emblemReady && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={finishJourney} />}
+      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onBackToCollection={from && to ? enterCollection : () => window.location.assign('/collection')} transition={run} />}
       {onRail && <ClothingRailStage transitioning={transitioning} onContinue={enterStudio} onReturn={returnToGlobe} />}
       {!revealed && !ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
       {webgl === false && <p className="webgl-notice">3D preview is unavailable on this device. You can still choose your journey coordinates.</p>}
     </div>
+    {revealed && <CustomerMenu onHome />}
     {overlay}
   </main>
 }

@@ -25,6 +25,7 @@ export function mapPosition(lat: number, lng: number, radius: number, view: MapV
 
 /** Keep the geographic path unchanged, splitting at the date-line edges. */
 export function routeSegments(from: LatLng, to: LatLng, view: MapView, lift = 0.16) {
+  if (from.lat === to.lat && from.lng === to.lng) return []
   const bothPoles = Math.abs(from.lat) > 89.999999 && Math.abs(to.lat) > 89.999999
   const longitudeSpan = ((to.lng - from.lng + 540) % 360) - 180
   // Antipodal poles have no unique great-circle meridian. Use the supplied

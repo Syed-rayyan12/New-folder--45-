@@ -6,7 +6,7 @@ import { ChevronDown, Search, X } from 'lucide-react'
 import { DashboardData, DashboardSearch, useDashboard } from './dashboard-data'
 import styles from '@/styles/dashboard/main-dashboard.module.css'
 
-const NAV = ['Overview', 'Corridors', 'Audience', 'Emblems', 'Campaign', 'Collection', 'Orders', 'Analytics', 'Journal', 'Settings']
+const NAV = ['Overview', 'Corridors', 'Audience', 'Customers', 'Approvals', 'Emblems', 'Campaign', 'Collection', 'Orders', 'Revenue', 'Journal', 'Settings']
 
 export function MainDashboard(props) { return <DashboardData activePage={props.activePage}><DashboardContent {...props}/></DashboardData> }
 
@@ -22,7 +22,6 @@ function DashboardContent({ children, activePage = 'Overview' }) {
   const [menu, setMenu] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
-  const [drawer, setDrawer] = useState(null)
   const [country, setCountry] = useState(null)
   const search = query.trim().toLowerCase()
   const origins = ORIGINS.filter(([name]) => name.toLowerCase().includes(search))
@@ -31,8 +30,7 @@ function DashboardContent({ children, activePage = 'Overview' }) {
   const signals = SIGNALS.filter(([text]) => text.toLowerCase().includes(search))
   const navigate = (name) => {
     const routes = Object.fromEntries(NAV.map(page => [page, page === 'Overview' ? '/main-dashboard' : '/main-dashboard/' + page.toLowerCase()]))
-    if (routes[name]) { setActive(name); setDrawer(null); router.push(routes[name]); return }
-    setActive(name); setDrawer(name)
+    if (routes[name]) { setActive(name); router.push(routes[name]) }
   }
 
   async function signOut() {
@@ -65,7 +63,7 @@ function DashboardContent({ children, activePage = 'Overview' }) {
       {error && <p role="alert">{error}</p>}
       {children ? <DashboardSearch.Provider value={query}>{children}</DashboardSearch.Provider> : <>
       <section className={styles.metrics} aria-label="Overview metrics">
-        <div className={styles.metric}><h2>WAITLIST</h2><i /><strong>{overview.metrics.waitlist.toLocaleString()}</strong><p><span className={styles.mono}>Wishlist profiles</span></p></div>
+        <div className={styles.metric}><h2>AUDIENCE PROFILES</h2><i /><strong>{overview.metrics.audienceProfiles.toLocaleString()}</strong><p><span className={styles.mono}>Heritage profiles</span></p></div>
         <div className={styles.metric}><h2>MARKS GENERATED</h2><strong>{overview.metrics.marks.toLocaleString()}</strong><p>All Time</p></div>
         <div className={styles.metric}><h2>COMPLETION RATE</h2><strong>{overview.metrics.completion}%</strong><p>Of {overview.metrics.journeys.toLocaleString()} journeys started</p></div>
         <div className={styles.metric}><h2>CORRIDORS ACTIVE</h2><strong>{overview.metrics.corridors}</strong><p>Origin → Destination Pairs</p></div>
@@ -96,6 +94,5 @@ function DashboardContent({ children, activePage = 'Overview' }) {
       </section>
       </>}
     </div>
-    {drawer && <div className={styles.drawerBackdrop} onClick={() => setDrawer(null)}><section className={styles.drawer} role="dialog" aria-modal="true" aria-label={drawer} onClick={e => e.stopPropagation()}><div><h2>{drawer.toUpperCase()}</h2><button type="button" aria-label="Close panel" onClick={() => setDrawer(null)}><X size={18} /></button></div>{drawer === 'Settings' ? <><h3>Main Dashboard</h3><p>Curator overview · Global view</p><p>This dashboard displays saved journey and audience activity.</p><a href="/">Return to the origin experience ↗</a></> : drawer === 'Campaign' ? <><h3>Origin is everything.</h3><p>Recent campaign signal</p><p>Journey started — via Instagram</p><span>14 Min</span></> : <><h3>Your personal constellation.</h3><p>Saved marks and active corridors are shown in your overview.</p><a href="/">Explore the collection experience ↗</a></>}</section></div>}
   </main>
 }

@@ -1,7 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import { COLLECTION_CATEGORIES, COLLECTION_PRODUCTS, type CollectionProduct } from "./collection-products";
-import { personalisationSchema, type Personalisation } from "./personalisation";
+import { AUDIENCES, PERSONALISED_GARMENTS, personalisationSchema, type Personalisation } from "./personalisation";
 
 export const MAX_CART_QUANTITY = 99;
 export const formatPrice = (cents: number) =>
@@ -11,23 +10,32 @@ const products = COLLECTION_PRODUCTS.map(product => ({ ...product, tag: formatPr
 type PersonalisedLine = { productId: string; configuration: Personalisation; quantity: number };
 export type StoreProduct = CollectionProduct & {
   collection: "CUSTOM" | "DARK_SEED"; stock: number; sku: string; garment: string | null
+  categories: Personalisation["audience"][]; madeToOrder: boolean; previewOnly: boolean
 };
-export function track(productId: string, action: string) {
-  void fetch("/api/store/activity", {method:"POST", headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({productId,action}),keepalive:true}).catch(()=>{});
-}
+export const available = (item?:StoreProduct) => item?.previewOnly ? 0 : item?.madeToOrder ? MAX_CART_QUANTITY : (item?.stock ?? 0);
 export async function loadCatalog() {
-  const result = await fetch("/api/store/products",{cache:"no-store"});
-  if (!result.ok) throw Error("The store is unavailable.");
-  const catalog: StoreProduct[] = await result.json();
+  const [storeResponse, customResponse] = await Promise.all([
+    fetch("/api/store/products", { cache: "no-store" }),
+    fetch("/api/customize", { cache: "no-store" }),
+  ]);
+  if (!storeResponse.ok || !customResponse.ok) throw Error("The store is unavailable.");
+  const catalogueProducts: StoreProduct[] = await storeResponse.json();
+  const templates: StoreProduct[] = await customResponse.json();
+  const catalog = [...catalogueProducts, ...templates.map(template => ({
+    ...template, image: PERSONALISED_GARMENTS[template.garment as Personalisation["garment"]]?.asset?.src ?? "",
+  }))];
   const ready = catalog.filter(p=>p.collection==="DARK_SEED").map(p=>({
-    ...products.find(item=>item.id===p.id), ...p, tag:formatPrice(p.priceCents)
+    ...products.find(item=>item.id===p.id || item.image===p.image), ...p, tag:formatPrice(p.priceCents)
   }));
-  const quantities = Object.fromEntries(Object.entries(useCommerce.getState().quantities)
-    .filter(([id])=>ready.some(p=>p.id===id)));
-  useCommerce.setState({products:ready, catalog, quantities, loaded:true,
-    categories:{...COLLECTION_CATEGORIES,"Dark Seed":ready.map(p=>p.id)}});
+  const groups = Object.fromEntries(AUDIENCES.map(category=>[category,ready.filter(p=>p.categories.includes(category)).map(p=>p.id)]));
+  useCommerce.setState({products:ready, catalog, loaded:true,
+    categories:{...groups,...COLLECTION_CATEGORIES,"Dark Seed":ready.map(p=>p.id)}});
 }
+
+export type CartLine = {
+  id: string; productId: string; name: string; quantity: number; priceCents: number;
+  image?: string; available: number; configuration?: Personalisation;
+};
 
 type Commerce = {
   products: StoreProduct[];
@@ -36,79 +44,100 @@ type Commerce = {
   categories: Record<string, string[]>;
   quantities: Record<string, number>;
   personalised: Record<string, PersonalisedLine>;
+  cartItems: CartLine[];
+  cartLoading: boolean;
+  cartError: string;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  add: (id: string, quantity: number) => number;
-  setQuantity: (id: string, quantity: number) => void;
-  addPersonalised: (configuration: Personalisation, productId: string) => boolean;
-  setPersonalisedQuantity: (id: string, quantity: number) => void;
+  add: (id: string, quantity: number) => Promise<number>;
+  setQuantity: (id: string, quantity: number) => Promise<void>;
+  addPersonalised: (configuration: Personalisation, productId: string) => Promise<boolean>;
+  setPersonalisedQuantity: (id: string, quantity: number) => Promise<void>;
 };
 
-export const useCommerce = create<Commerce>()(persist((set, get) => ({
-  products: [], catalog: [], loaded:false,
-  categories: COLLECTION_CATEGORIES,
-  quantities: {},
-  personalised: {},
-  drawerOpen: false,
-  setDrawerOpen: drawerOpen => set({ drawerOpen }),
-  add: (id, quantity) => {
-    if (!Number.isSafeInteger(quantity) || quantity < 1 || !get().products.some(product => product.id === id)) return 0;
-    const current = get().quantities[id] ?? 0;
-    const added = Math.min(quantity, MAX_CART_QUANTITY - current);
-    if (added > 0) get().setQuantity(id, current + added);
-    return added;
-  },
-  setQuantity: (id, quantity) => {
-    if (!Number.isSafeInteger(quantity) || !get().products.some(product => product.id === id)) return;
-    track(id, !quantity ? "Removed from cart" : quantity > (get().quantities[id] ?? 0) ? "Added to cart" : "Cart updated");
-    set(({ quantities }) => {
-      const next = { ...quantities };
-      if (quantity > 0) next[id] = Math.min(quantity, MAX_CART_QUANTITY);
-      else delete next[id];
-      return { quantities: next };
-    });
-  },
-  addPersonalised: (configuration, productId) => {
-    const parsed = personalisationSchema.safeParse(configuration);
-    if (!parsed.success) return false;
-    const id = JSON.stringify([productId,parsed.data]);
-    const quantity = get().personalised[id]?.quantity ?? 0;
-    if (quantity >= MAX_CART_QUANTITY) return false;
-    set(state => ({ personalised: { ...state.personalised, [id]: { productId, configuration: parsed.data, quantity: quantity + 1 } } }));
-    track(productId, "Added to cart");
-    return true;
-  },
-  setPersonalisedQuantity: (id, quantity) => {
-    const line = get().personalised[id];
-    if (!line || !Number.isSafeInteger(quantity)) return;
-    track(line.productId, quantity ? "Cart updated" : "Removed from cart");
-    set(({ personalised }) => {
-      const next = { ...personalised };
-      if (quantity > 0) next[id] = { ...line, quantity: Math.min(quantity, MAX_CART_QUANTITY) };
-      else delete next[id];
-      return { personalised: next };
-    });
-  },
-}), {
-  name: "prvlg-collection-cart",
-  partialize: ({ quantities, personalised }) => ({ quantities, personalised }),
-  merge: (saved, current) => {
-    const persisted = saved as Partial<Commerce> | undefined;
-    const quantities = persisted?.quantities;
-    const entries = Object.keys(quantities ?? {}).flatMap(id => {
-      const quantity = quantities?.[id];
-      return typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0
-        ? [[id, Math.min(quantity, MAX_CART_QUANTITY)] as const]
-        : [];
-    });
-    const personalised: Record<string, PersonalisedLine> = {};
-    for (const line of Object.values(persisted?.personalised ?? {})) {
-      const parsed = personalisationSchema.safeParse(line?.configuration);
-      if (!parsed.success || !Number.isSafeInteger(line?.quantity) || line.quantity < 1) continue;
-      const productId = line.productId ?? ({"T-shirts":"custom-t-shirt",Hoodies:"custom-hoodie",Sweatshirts:"custom-sweater",Bottoms:"custom-bottoms"})[parsed.data.garment];
-      personalised[JSON.stringify([productId,parsed.data])] = { productId, configuration: parsed.data, quantity: Math.min(line.quantity, MAX_CART_QUANTITY) };
+function applyCart(data: { items: Array<Omit<CartLine, 'id'>> }) {
+  const quantities: Record<string, number> = {};
+  const personalised: Record<string, PersonalisedLine> = {};
+  const cartItems: CartLine[] = [];
+  for (const item of data.items) {
+    if (!item.configuration) {
+      quantities[item.productId] = item.quantity;
+      cartItems.push({ ...item, id: item.productId, configuration: undefined });
+      continue;
     }
-    return { ...current, quantities: Object.fromEntries(entries), personalised };
+    const configuration = personalisationSchema.safeParse(item.configuration);
+    if (!configuration.success) continue;
+    const id = JSON.stringify([item.productId, configuration.data]);
+    personalised[id] = { productId: item.productId, configuration: configuration.data, quantity: item.quantity };
+    cartItems.push({ ...item, id, configuration: configuration.data });
+  }
+  useCommerce.setState({ quantities, personalised, cartItems, cartError: '' });
+}
+
+let pending: Promise<unknown> = Promise.resolve();
+function enqueue<T>(request: () => Promise<T>) {
+  const next = pending.then(request);
+  pending = next.catch(() => undefined);
+  return next;
+}
+
+export function loadCart() {
+  return enqueue(async () => {
+    useCommerce.setState({ cartLoading: true });
+    try {
+      const response = await fetch('/api/cart', { cache: 'no-store' });
+      if (response.status === 401) { applyCart({ items: [] }); return; }
+      if (!response.ok) throw new Error('Could not load your cart.');
+      applyCart(await response.json());
+    } catch (error) {
+      useCommerce.setState({ cartError: error instanceof Error ? error.message : 'Could not load your cart.' });
+    } finally {
+      useCommerce.setState({ cartLoading: false });
+    }
+  });
+}
+
+async function updateCart(method: 'POST' | 'PATCH', productId: string, quantity: number, configuration?: Personalisation) {
+  return enqueue(async () => {
+    useCommerce.setState({ cartLoading: true, cartError: '' });
+    try {
+      const response = await fetch('/api/cart', {
+        method, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, quantity, configuration }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 401) applyCart({ items: [] });
+        throw new Error(data.error || 'Could not update your cart.');
+      }
+      applyCart(data);
+      return true;
+    } catch (error) {
+      useCommerce.setState({ cartError: error instanceof Error ? error.message : 'Could not update your cart.' });
+      return false;
+    } finally {
+      useCommerce.setState({ cartLoading: false });
+    }
+  });
+}
+
+export const useCommerce = create<Commerce>()((set, get) => ({
+  products: [], catalog: [], loaded: false, categories: COLLECTION_CATEGORIES,
+  quantities: {}, personalised: {}, cartItems: [], cartLoading: false, cartError: '', drawerOpen: false,
+  setDrawerOpen: drawerOpen => set({ drawerOpen }),
+  add: async (id, quantity) => {
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return 0;
+    return await updateCart('POST', id, quantity) ? quantity : 0;
   },
-  skipHydration: true,
+  setQuantity: async (id, quantity) => {
+    await updateCart('PATCH', id, quantity);
+  },
+  addPersonalised: async (configuration, productId) => {
+    const parsed = personalisationSchema.safeParse(configuration);
+    return parsed.success ? updateCart('POST', productId, 1, parsed.data) : false;
+  },
+  setPersonalisedQuantity: async (id, quantity) => {
+    const line = get().personalised[id];
+    if (line) await updateCart('PATCH', line.productId, quantity, line.configuration);
+  },
 }));

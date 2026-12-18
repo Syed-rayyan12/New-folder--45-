@@ -1,26 +1,27 @@
 "use client";
 
+import { requireCustomer } from '@/components/auth/customer-menu'
+
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { formatPrice, MAX_CART_QUANTITY, useCommerce } from "@/lib/commerce-store";
 import { personalisationColorName, PERSONALISED_GARMENTS, type Personalisation } from "@/lib/personalisation";
-import { loadCatalog, track } from "@/lib/commerce-store";
-import { useFinalEmblem } from "./use-final-emblem";
+import { available, loadCart, loadCatalog } from "@/lib/commerce-store";
 import { EmblemArt } from "../emblem-art";
-import { StoreCheckout } from "./store-checkout";
 
-function Quantity({ value, min = 1, max = MAX_CART_QUANTITY, label, onChange }: {
+function Quantity({ value, min = 1, max = MAX_CART_QUANTITY, label, onChange, disabled = false }: {
   value: number;
   min?: number;
+  disabled?: boolean;
   max?: number;
   label: string;
   onChange: (value: number) => void;
 }) {
   return <div className="collection-quantity" role="group" aria-label={label}>
-    <button type="button" aria-label={`Decrease ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}><Minus size={15} /></button>
+    <button type="button" aria-label={`Decrease ${label}`} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}><Minus size={15} /></button>
     <output aria-live="polite">{value}</output>
-    <button type="button" aria-label={`Increase ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}><Plus size={15} /></button>
+    <button type="button" aria-label={`Increase ${label}`} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}><Plus size={15} /></button>
   </div>;
 }
 
@@ -55,40 +56,33 @@ export function ProductPurchase({ id, getSource }: { id: string; getSource: () =
   const inCart = useCommerce(state => state.quantities[id] ?? 0);
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
-  useEffect(()=>{
-    const tile = document.getElementById('item-'+id);
-    if (!tile) { track(id,"Viewed"); return; }
-    const observer = new IntersectionObserver(entries=>{
-      if (entries.some(entry=>entry.isIntersecting)) {
-        track(id,"Viewed");
-        observer.disconnect();
-      }
-    },{threshold:0.25});
-    observer.observe(tile);
-    return ()=>observer.disconnect();
-  },[id]);
-  const remaining = Math.max(0,Math.min(product?.stock ?? 0,MAX_CART_QUANTITY) - inCart);
+  const [error, setError] = useState("");
+  const remaining = Math.max(0,Math.min(available(product),MAX_CART_QUANTITY) - inCart);
   const selected = Math.min(quantity, Math.max(1, remaining));
   if (!product) return null;
 
   async function addToCart() {
-    const trigger = document.querySelector<HTMLButtonElement>("[data-rail-detail] [data-collection-cart-trigger]");
-    const added = useCommerce.getState().add(id, selected);
-    if (!added) return;
+    if (!await requireCustomer()) return
     setAdding(true);
+    setError('');
     try {
+      const trigger = document.querySelector<HTMLButtonElement>("[data-rail-detail] [data-collection-cart-trigger]");
+      const added = await useCommerce.getState().add(id, selected);
+      if (!added) { setError(useCommerce.getState().cartError || 'Could not add this item.'); return; }
       await flyToCart(getSource(), trigger?.getBoundingClientRect(), added);
-    } finally {
       useCommerce.getState().setDrawerOpen(true);
+    } finally {
       setAdding(false);
     }
   }
 
   return <div className="collection-purchase">
+    <p className="collection-product-inventory">SKU {product.sku} ? {product.stock} in stock</p>
     <div className="collection-purchase-price">
       <strong aria-live="polite" aria-atomic="true">{formatPrice(product.priceCents * selected)}</strong>
       {selected > 1 && <small>{formatPrice(product.priceCents)} each</small>}
     </div>
+    {error && <p role="alert">{error}</p>}
     <div className="collection-purchase-controls">
       {remaining > 0 && <Quantity label="quantity" value={selected} max={remaining} onChange={setQuantity} />}
       <button type="button" className="collection-primary" disabled={adding || remaining === 0} onClick={() => void addToCart()}>
@@ -101,21 +95,17 @@ export function ProductPurchase({ id, getSource }: { id: string; getSource: () =
 function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [checkout,setCheckout] = useState(false);
-  const { catalog, products, categories, quantities, personalised, setQuantity, setPersonalisedQuantity, add, setDrawerOpen } = useCommerce();
-  const regular = products.filter(product => quantities[product.id] > 0);
-  const custom = Object.entries(personalised);
-  const lines: { productId:string; id: string; name: string; image?: string; priceCents: number; quantity: number; configuration?: Personalisation }[] = [
-    ...regular.map(product => ({ ...product, productId:product.id, quantity: quantities[product.id] })),
-    ...custom.map(([id, { configuration, quantity, productId }]) => {
-      const garment = PERSONALISED_GARMENTS[configuration.garment];
-      const item = catalog.find(p=>p.id===productId);
-      return { id, productId, name: item?.name ?? garment.name+" (unavailable)", image: garment.asset?.src, priceCents: item?.priceCents ?? 0, configuration, quantity };
-    }),
-  ];
+  const { products, categories, quantities, cartItems, cartLoading, cartError, setQuantity, setPersonalisedQuantity, add, setDrawerOpen } = useCommerce();
+  const lines = (cartItems ?? []).map(item => {
+    const garment = item.configuration ? PERSONALISED_GARMENTS[item.configuration.garment] : null;
+    const product = products.find(product => product.id === item.productId);
+    return { ...item, image: garment?.asset?.src || product?.image || item.image };
+  });
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const subtotal = lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
-  const overStock = lines.some(line=>lines.filter(l=>l.productId===line.productId).reduce((n,l)=>n+l.quantity,0) > (catalog.find(p=>p.id===line.productId)?.stock ?? 0));
+  const overStock = lines.some(line =>
+    lines.filter(item => item.productId === line.productId).reduce((sum, item) => sum + item.quantity, 0) > line.available
+  );
   const related = Object.entries(categories)
     .map(([name, ids]) => ({
       name,
@@ -130,6 +120,8 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
     const sheet = dialog.current;
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     sheet?.showModal();
+    void loadCatalog().catch(() => {});
+    void loadCart();
     return () => {
       if (sheet?.open) sheet.close();
       returnFocus?.focus({ preventScroll: true });
@@ -145,7 +137,8 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
         <button type="button" aria-label="Close cart" onClick={() => setDrawerOpen(false)}><X size={19} /></button>
       </header>
       <div className="collection-sheet-body">
-        {checkout ? <StoreCheckout back={()=>setCheckout(false)} lines={lines.map(({productId,quantity,priceCents,configuration})=>({productId,quantity,priceCents,configuration}))}/> : <>
+        {cartError && <p role="alert">{cartError}</p>}
+        {cartLoading && <p role="status">Updating cart...</p>}
         {lines.length ? <ul className="collection-lines">{lines.map(product => <li key={product.id}>
           {product.image ? <img src={product.image} alt="" /> : <span className="collection-line-placeholder"><ShoppingBag aria-hidden="true" size={22} /></span>}
           <div className="collection-line-details">
@@ -155,8 +148,8 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
             </div>
             {product.configuration && <PersonalisedDetails configuration={product.configuration} />}
             <div className="collection-line-actions">
-              <Quantity label={`quantity for ${product.name}`} value={product.quantity} onChange={value => (product.configuration ? setPersonalisedQuantity : setQuantity)(product.id, value)} />
-              <button type="button" className="collection-remove" aria-label={`Remove ${product.name}`} onClick={() => (product.configuration ? setPersonalisedQuantity : setQuantity)(product.id, 0)}>Remove</button>
+              <Quantity label={`quantity for ${product.name}`} value={product.quantity} disabled={cartLoading} max={Math.max(1, Math.min(99, product.available - lines.filter(line => line.productId === product.productId && line.id !== product.id).reduce((sum, line) => sum + line.quantity, 0)))} onChange={value => (product.configuration ? setPersonalisedQuantity : setQuantity)(product.id, value)} />
+              <button type="button" className="collection-remove" aria-label={`Remove ${product.name}`} disabled={cartLoading} onClick={() => (product.configuration ? setPersonalisedQuantity : setQuantity)(product.id, 0)}>Remove</button>
             </div>
           </div>
         </li>)}</ul> : <p className="collection-empty">Your cart is empty.</p>}
@@ -165,36 +158,35 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
           {related.map(category => <div key={category.name}><h4>{category.name}</h4><ul>{category.products.map(product => <li key={product.id}>
             <img src={product.image} alt="" />
             <div><span>{product.name}</span><small>{formatPrice(product.priceCents)}</small></div>
-            <button type="button" aria-label={`Add ${product.name} to cart`} onClick={() => add(product.id, 1)}><Plus size={17} /></button>
+            <button type="button" aria-label={`Add ${product.name} to cart`} disabled={cartLoading} onClick={async () => { if (await requireCustomer()) await add(product.id, 1); else setDrawerOpen(false) }}><Plus size={17} /></button>
           </li>)}</ul></div>)}
         </section>}
-        </>}
       </div>
-      {!checkout && <footer>
+      <footer>
         <div><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div>
         {onPersonaliseAnother && <button type="button" className="collection-primary" onClick={() => {
           setDrawerOpen(false);
           onPersonaliseAnother();
         }}>Personalise another garment</button>}
-        <button type="button" className="collection-primary" disabled={overStock || !lines.length} onClick={()=>{
-          for(const id of new Map(lines.map(l=>[Boolean(l.configuration),l.productId])).values()) track(id,"Checkout started");
-          setCheckout(true);
-          dialog.current?.querySelector(".collection-sheet-body")?.scrollTo(0,0);
+        <button type="button" className="collection-primary" disabled={cartLoading || overStock || !lines.length} onClick={()=>{
+          setDrawerOpen(false);
+          window.location.assign("/checkout");
         }}>Checkout <ArrowUpRight size={16}/></button>
-        {overStock && <p>Some quantities exceed available stock. Reduce or remove those items.</p>}
-      </footer>}
+        {overStock && <p>Some items or quantities are unavailable. Reduce the quantity or remove the item.</p>}
+      </footer>
     </div>
   </dialog>, document.body);
 }
 
 function PersonalisedDetails({ configuration }: { configuration: Personalisation }) {
-  const assignment = useFinalEmblem(configuration.journeyId,configuration.visitId);
   const { audience, style, fit, size, color, backDesign, emblemColor, logoColor, monogramColor } = configuration;
   return <div className="collection-personalised-details">
-    <EmblemArt seed={assignment?.seed ? -assignment.seed : configuration.emblemSeed} ink={configuration.emblemColor} size={60}/>
-    <p>Right shoulder - {assignment?.seed ? 'Final #'+assignment.seed : 'Preview - Final design selected before production'}</p>
+    {configuration.includeEmblem && <>
+      <EmblemArt seed={-configuration.emblemSeed} ink={configuration.emblemColor} size={60}/>
+      <p>{configuration.garment === 'Bottoms' ? 'Left leg' : 'Left arm'} · Heritage emblem #{configuration.emblemSeed}</p>
+    </>}
     <p>{audience} · {style} · {fit} fit · {size} · {personalisationColorName(color)}</p>
-    <p>Back design: {backDesign === "prvlg" ? "PRVLG" : "Monogram"}</p>
+    <p>Back design: {backDesign === "none" ? "None" : backDesign === "prvlg" ? "PRVLG" : "Monogram"}</p>
     <p>Emblem {emblemColor.toUpperCase()} · Logo {logoColor.toUpperCase()} · Monogram {monogramColor.toUpperCase()}</p>
   </div>;
 }
@@ -221,8 +213,12 @@ export function CollectionCart({ onPersonaliseAnother }: { onPersonaliseAnother?
   }
   useEffect(() => {
     refresh();
-    if (!useCommerce.persist.hasHydrated()) void useCommerce.persist.rehydrate();
-    return () => setDrawerOpen(false);
+    if (new URLSearchParams(location.search).get("cart") === "open") setDrawerOpen(true);
+    void loadCart();
+    const refreshCart = () => { void loadCart(); };
+    window.addEventListener("focus", refreshCart);
+    window.addEventListener("prvlg-auth", refreshCart);
+    return () => { window.removeEventListener("focus", refreshCart); window.removeEventListener("prvlg-auth", refreshCart); setDrawerOpen(false); };
   }, [setDrawerOpen]);
 
   return <>

@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { Box3, DoubleSide, Euler, Group, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Scene, Vector3 } from 'three'
+import { Box3, DoubleSide, Euler, Group, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Scene, Vector2, Vector3 } from 'three'
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
@@ -15,8 +15,9 @@ globalThis.FileReader ??= class {
   }
 }
 
-function shoulderRay(meshes, bounds) {
-  const ray = new Raycaster(new Vector3(3, .448, 0), new Vector3(-1, 0, 0))
+function leftArmRay(meshes, bounds) {
+  // The garment faces +Z. The wearer's left is +X, matching the chest mark.
+  const ray = new Raycaster(new Vector3(3, .39, 0), new Vector3(-1, 0, 0))
   const samples = Array.from({ length: 65 }, (_, index) => {
     ray.ray.origin.z = bounds.min.z + (bounds.max.z - bounds.min.z) * index / 64
     return ray.intersectObjects(meshes, false)[0]
@@ -40,7 +41,7 @@ function addPrint(group, meshes, material, name, ray, width, height, depth) {
   group.add(print)
 }
 
-function prepare(body) {
+function prepare(body, bottoms) {
   const material = new MeshStandardMaterial({ color: '#090909', side: DoubleSide })
   const meshes = []
   body.name = 'PRVLG_Body'
@@ -79,23 +80,42 @@ function prepare(body) {
   group.name = 'PRVLG_Studio'
   group.userData = { size: size.toArray(), shoulderOffset }
   group.add(body)
-  const back = new Raycaster(new Vector3(0, .38, -3), new Vector3(0, 0, 1))
-  const chest = new Raycaster(new Vector3(.28, .42, 3), new Vector3(0, 0, -1))
+  const back = new Raycaster(new Vector3(bottoms ? -.3 : 0, bottoms ? .86 : .38, -3), new Vector3(0, 0, 1))
+  const chest = new Raycaster(new Vector3(.28, bottoms ? .85 : .42, 3), new Vector3(0, 0, -1))
   const printMaterial = new MeshStandardMaterial()
-  addPrint(group, meshes, printMaterial, 'front', shoulderRay(meshes, new Box3().setFromObject(body)), .32, .32, .3)
-  addPrint(group, meshes, printMaterial, 'back', back, 1, .588, .18)
-  addPrint(group, meshes, printMaterial, 'backMonogram', back, .65, .65 * 1166 / 1046, .18)
+  addPrint(group, meshes, printMaterial, 'front', leftArmRay(meshes, new Box3().setFromObject(body)), .32, .32, .3)
+  const logoWidth = bottoms ? .34 : 1
+  const monogramWidth = bottoms ? .25 : .65
+  addPrint(group, meshes, printMaterial, 'back', back, logoWidth, logoWidth * .588, .18)
+  addPrint(group, meshes, printMaterial, 'backMonogram', back, monogramWidth, monogramWidth * 1166 / 1046, .18)
   addPrint(group, meshes, printMaterial, 'chest', chest, .38, .38 * 194 / 330, .18)
   addPrint(group, meshes, printMaterial, 'chestMonogram', chest, .28, .28 * 1166 / 1046, .18)
   return group
 }
 
-for (const name of ['t-shirt', 'hoodie', 'sweater']) {
+function joggers() {
+  const body = new Group()
+  const section = (profile, x, depth) => {
+    const mesh = new Mesh(new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 48))
+    mesh.position.x = x
+    mesh.scale.z = depth
+    body.add(mesh)
+  }
+  section([[0,.20],[.47,.22],[.63,.39],[.65,.68],[.59,.91],[.57,1.08],[0,1.08]], 0, .58)
+  for (const x of [-.30, .30]) {
+    section([[0,-1.22],[.15,-1.22],[.15,-1.12],[.19,-1.03],[.20,-.72],[.23,-.3],[.28,.12],[.31,.40],[0,.42]], x, .79)
+  }
+  body.updateMatrixWorld(true)
+  return body
+}
+
+for (const name of ['t-shirt', 'hoodie', 'sweater', 'joggers']) {
   const sourcePath = new URL(`../assets/garment-models/${name}/${name}.obj`, import.meta.url)
-  const outputPath = new URL(`../public/images/${name}-obj/${name}.glb`, import.meta.url)
-  const source = await readFile(sourcePath, 'utf8')
+  const bottoms = name === 'joggers'
+  const outputPath = new URL(bottoms ? '../public/images/joggers.glb' : `../public/images/${name}-obj/${name}.glb`, import.meta.url)
+  const body = bottoms ? joggers() : new OBJLoader().parse(await readFile(sourcePath, 'utf8'))
   const scene = new Scene()
-  scene.add(prepare(new OBJLoader().parse(source)))
+  scene.add(prepare(body, bottoms))
   const result = await new GLTFExporter().parseAsync(scene, { binary: true })
   await writeFile(outputPath, Buffer.from(result))
   console.log(name, result.byteLength, 'bytes')

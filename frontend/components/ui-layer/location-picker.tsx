@@ -9,6 +9,17 @@ import { type Location, type LocationId } from '@/lib/locations'
 type Country = { name: string; iso2: string; code: string; lat: number; lng: number; cities: number }
 type City = [name: string, lat: number, lng: number, region: string]
 const cityCache = new Map<string, City[]>()
+// Coordinates for the requested parish, borough and neighbourhood examples.
+// See /locations/NOTICE.txt for source attribution.
+const localPlaces: Record<string, City[]> = {
+  JM: [['Clarendon', 17.98333, -77.3, 'Parish']],
+  GB: [
+    ['Lewisham', 51.461, -0.005, 'London borough'],
+    ['Brockley', 51.45783, -0.03609, 'Lewisham, London'],
+    ['New Cross', 51.47966, -0.03999, 'Lewisham, London'],
+    ['Deptford', 51.47585, -0.02152, 'Lewisham, London'],
+  ],
+}
 const placeId = (name: string, country: Country, lat: number, lng: number): LocationId => `place:${lat}:${lng}:${encodeURIComponent(name)}:${encodeURIComponent(country.name)}:${country.code}`
 
 export function LocationPicker({ excludeId, onChoose }: { excludeId: LocationId | null; onChoose: (id: LocationId | 'custom') => void }) {
@@ -41,10 +52,15 @@ export function LocationPicker({ excludeId, onChoose }: { excludeId: LocationId 
     return () => controller.abort()
   }, [countryCode, open, retry])
   const allPlaces: Location[] = country ? [
-    ...cities.map(([name,lat,lng,region]) => ({ id: placeId(name, country, lat, lng), name, country: [region,country.name].filter(Boolean).join(', '), code: country.code, lat, lng, statement: 'A place in your story.' })),
+    ...[...(localPlaces[country.iso2] ?? []), ...cities].map(([name,lat,lng,region]) => ({ id: placeId(name, country, lat, lng), name, country: [region,country.name].filter(Boolean).join(', '), code: country.code, lat, lng, statement: 'A place in your story.' })),
   ] : countries.length ? countries.map(c => ({ id: placeId(c.name,c,c.lat,c.lng), name:c.name, country:'Choose a country to explore its cities', code:c.code, lat:c.lat, lng:c.lng, statement:'A place in your story.' })) : []
   const blocked = /israel|\u05d9\u05e9\u05e8\u05d0\u05dc/i.test(query)
-  const matches = allPlaces.filter(place => !blocked && (!country || place.id !== excludeId) && `${place.name} ${place.country} ${place.code}`.toLowerCase().includes(query.toLowerCase()))
+  const search = query.trim().toLowerCase().split(/[\s,]+/).filter(Boolean)
+  const matches = allPlaces.filter(place => {
+    if (blocked || (country && place.id === excludeId)) return false
+    const description = `${place.name} ${place.country} ${place.code}`.toLowerCase()
+    return search.every(word => description.includes(word))
+  })
   const options = matches.slice(0, limit)
   const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }) }
   const choose = (id: LocationId | 'custom') => { close(); onChoose(id) }
@@ -88,11 +104,11 @@ export function LocationPicker({ excludeId, onChoose }: { excludeId: LocationId 
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); setActive(index => event.key === 'Home' ? 0 : event.key === 'End' ? Math.max(0, options.length - 1) : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % Math.max(1, options.length)) }
       if (event.key === 'Enter' && event.target === input.current) { event.preventDefault(); selectOption(active) }
     }}>
-      <div className="place-picker-heading">{country ? <button type="button" className="place-picker-back" onClick={() => { setCountryCode(''); setCities([]); setQuery(''); setActive(0); input.current?.focus() }}><ArrowLeft size={15}/>All countries</button> : <span>CHOOSE YOUR LOCATION</span>}<small>{country ? '02 / CITY OR COUNTRY' : '01 / COUNTRY'}</small></div>
-      {country && <div className="place-country-card"><div><strong>{country.name}</strong><small>Use the country point, or choose a city below.</small></div><button type="button" disabled={placeId(country.name, country, country.lat, country.lng) === excludeId} onClick={() => choose(placeId(country.name, country, country.lat, country.lng))}><MapPin size={14}/>Use this country</button></div>}
-      <label className="location-picker-search"><Search size={15} /><input ref={input} role="combobox" aria-label="Search locations" aria-expanded="true" aria-autocomplete="list" aria-controls="journey-place-list" aria-activedescendant={`journey-option-${active}`} placeholder={country ? 'Search cities in ' + country.name : 'Search countries'} value={query} onChange={event => { setQuery(event.target.value); setActive(0) }} /></label><div className="place-picker-section-label">{country ? 'CITIES' : 'COUNTRIES'}<span>{matches.length.toLocaleString()} results</span></div><div className="location-picker-list" onScroll={event => { const el = event.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) setLimit(n => n + 150) }} id="journey-place-list" role="listbox" aria-label="Locations">
+      <div className="place-picker-heading">{country ? <button type="button" className="place-picker-back" onClick={() => { setCountryCode(''); setCities([]); setQuery(''); setActive(0); input.current?.focus() }}><ArrowLeft size={15}/>All countries</button> : <span>CHOOSE YOUR LOCATION</span>}<small>{country ? '02 / PLACE OR COUNTRY' : '01 / COUNTRY'}</small></div>
+      {country && <div className="place-country-card"><div><strong>{country.name}</strong><small>Use the country point, or search regions and local places below.</small></div><button type="button" disabled={placeId(country.name, country, country.lat, country.lng) === excludeId} onClick={() => choose(placeId(country.name, country, country.lat, country.lng))}><MapPin size={14}/>Use this country</button></div>}
+      <label className="location-picker-search"><Search size={15} /><input ref={input} role="combobox" aria-label="Search locations" aria-expanded="true" aria-autocomplete="list" aria-controls="journey-place-list" aria-activedescendant={`journey-option-${active}`} placeholder={country ? 'Search places in ' + country.name : 'Search countries'} value={query} onChange={event => { setQuery(event.target.value); setActive(0) }} /></label><div className="place-picker-section-label">{country ? 'PLACES' : 'COUNTRIES'}<span>{matches.length.toLocaleString()} results</span></div><div className="location-picker-list" onScroll={event => { const el = event.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) setLimit(n => n + 150) }} id="journey-place-list" role="listbox" aria-label="Locations">
       {options.map((place, index) => country ? <button type="button" role="option" tabIndex={-1} id={`journey-option-${index}`} data-option={index} aria-selected={active === index} key={place.id + index} onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => selectOption(index)}><MapPin size={14}/><span><strong>{place.name}</strong><small>{place.country}</small></span><em>SELECT</em></button> : <div className="place-country-row" key={place.id}>
-        <button type="button" role="option" tabIndex={-1} id={`journey-option-${index}`} data-option={index} aria-selected={active === index} onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => selectOption(index)}><span className="place-country-code">{place.code}</span><span><strong>{place.name}</strong><small>Explore cities</small></span><ChevronRight size={15}/></button>
+        <button type="button" role="option" tabIndex={-1} id={`journey-option-${index}`} data-option={index} aria-selected={active === index} onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()} onClick={() => selectOption(index)}><span className="place-country-code">{place.code}</span><span><strong>{place.name}</strong><small>Explore places</small></span><ChevronRight size={15}/></button>
         <button type="button" className="place-country-pin" disabled={place.id === excludeId} aria-label={'Use ' + place.name + ' as a country point'} title="Use country point" onClick={() => choose(place.id)}><MapPin size={14}/><span>Use country</span></button>
       </div>)}
       {blocked && <p className="location-picker-empty" role="alert">This location is not available for selection.</p>}

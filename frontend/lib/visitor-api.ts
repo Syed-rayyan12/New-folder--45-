@@ -1,4 +1,4 @@
-import { getLocation, type LocationId } from './locations'
+import { getLocation, originCountryCode, type LocationId } from './locations'
 import type { ClientCoordinates } from './client-location'
 import type { ClientLocationSource, ClientProfile } from './client-profile'
 
@@ -7,19 +7,25 @@ export const currentVisitId = () => visit?.id
 let visitSaved: Promise<unknown> | undefined
 let tail: Promise<unknown> = Promise.resolve()
 
+class VisitRequestError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
 async function put(path: string, data: unknown) {
+  let response: Response
   try {
-    const response = await fetch('/api/' + path, {
+    response = await fetch('/api/' + path, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(30000),
     })
-    if (response.ok) return await response.json()
   } catch {
-    // The same resource ID is reused when retrying a failed write.
+    throw new Error('Your information could not be saved. Please try again.')
   }
-  throw new Error('Your information could not be saved. Please try again.')
+  if (response.ok) return response.json()
+  const result = await response.json().catch(() => null)
+  throw new VisitRequestError(response.status, result?.error || 'Your information could not be saved. Please try again.')
 }
 
 export function createVisitorId() {
@@ -69,13 +75,23 @@ export const saveVisitorPosition = (position: ClientCoordinates) => enqueue(asyn
 })
 
 function place(id: LocationId) {
-  const { name, country, code, lat, lng } = getLocation(id)
-  return { name, country, code, lat, lng }
+  const location = getLocation(id)
+  const { name, country, lat, lng } = location
+  return { name, country, code: originCountryCode(location), lat, lng }
 }
 
 async function writeJourney(id: string, origin: LocationId, destination: LocationId | null) {
   await openVisit()
-  return put('journeys/' + id, { visitId: visit!.id, origin: place(origin), destination: destination ? place(destination) : null })
+  const data = { visitId: visit!.id, origin: place(origin), destination: destination ? place(destination) : null }
+  try {
+    return await put('journeys/' + id, data)
+  } catch (error) {
+    if (!(error instanceof VisitRequestError) || error.status !== 404) throw error
+    // A local database reset can invalidate a visit cached by an open browser tab.
+    visitSaved = undefined
+    await openVisit()
+    return put('journeys/' + id, data)
+  }
 }
 
 export const saveJourneyPlaces = (id: string, origin: LocationId, destination: LocationId | null) =>
@@ -84,8 +100,8 @@ export const saveJourneyPlaces = (id: string, origin: LocationId, destination: L
 export const saveWishlist = (id: string, origin: LocationId, destination: LocationId, profile: ClientProfile, locationSource: ClientLocationSource, consent: boolean) =>
   enqueue(async () => {
     await writeJourney(id, origin, destination)
-    return put('journeys/' + id + '/wishlist', { ...profile, locationSource, consent, visitId:visit!.id })
+    return put('journeys/' + id + '/profile', { ...profile, locationSource, consent, visitId:visit!.id })
   })
 
-export const saveJourneyMark = (id: string, mark: string) =>
-  enqueue(() => put('journeys/' + id + '/mark', { mark, visitId:visit!.id }))
+export const saveJourneyMark = (id: string, emblemSeed: number) =>
+  enqueue(() => put('journeys/' + id + '/mark', { emblemSeed, visitId:visit!.id }))
