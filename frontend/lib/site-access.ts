@@ -29,7 +29,7 @@ function signature(expires: string) {
 
 export function validCredentials(username: string, password: string) {
   const config = credentials()
-  return Boolean(config && secureEqual(username, config.username) && secureEqual(password, config.password))
+  return Boolean(config && secureEqual(username.trim().toLowerCase(), config.username.toLowerCase()) && secureEqual(password.trim(), config.password))
 }
 
 export function createAccessToken() {
