@@ -16,3 +16,32 @@
 .page img{width:48px;height:56px;object-fit:contain;background:#202820;border-radius:4px}
 .page small{display:block;margin-top:5px}.page details{margin-top:12px}.page p{margin:14px 0}.page [role=alert]{color:#ffae95}
 .page summary strong{color:#98e898}
+
+.productForm{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:18px 0 0;border:0;background:transparent;align-items:start}
+.productForm>label{min-width:0;font-size:12px}
+.productForm>label input,.productForm>label textarea,.productForm>label select{width:100%;min-height:42px;font-size:13px}
+.productForm>label textarea{resize:vertical}
+.fullField,.categoryField,.productFormActions{grid-column:1/-1;min-width:0}
+.categoryField{margin:0;padding:0;border:0}
+.categoryField legend{color:#a2afa5;font-size:12px;margin-bottom:8px}
+.categoryOptions{display:flex;flex-wrap:wrap;gap:8px}
+.categoryOptions label{display:flex;align-items:center;min-height:36px;padding:7px 10px;border:1px solid #36453b;border-radius:6px;cursor:pointer;background:#101612}
+.categoryOptions label:has(input:checked){border-color:#83ed85;color:#c7f5c8;background:#16281a}
+.categoryOptions label span{display:flex;align-items:center;gap:7px}
+.categoryOptions input[type=checkbox]{appearance:auto;accent-color:#83ed85;width:15px;height:15px;margin:0;padding:0}
+.productForm .imagePicker{position:relative;display:flex;align-items:center;gap:12px;min-height:90px;padding:14px;border:1px dashed #52705b;border-radius:9px;background:#141d16;cursor:pointer}
+.productForm .imagePicker:hover,.productForm .imagePicker:focus-within{border-color:#83ed85}
+.productForm .imagePicker[data-disabled]{cursor:wait;opacity:.7}
+.imagePicker input{position:absolute;width:1px;height:1px;padding:0;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.productForm .imagePicker img,.imagePickerIcon{width:62px;height:62px;flex:none;object-fit:contain;border-radius:7px;background:#213025}
+.imagePickerIcon{display:grid;place-items:center;color:#83ed85}
+.imagePickerCopy{display:grid;gap:5px;min-width:0;flex:1}
+.imagePickerCopy strong{font-size:13px;font-weight:600;color:#e2ebe4}
+.imagePickerCopy small{margin:0;overflow-wrap:anywhere;font-size:11px}
+.uploadSpinner,.uploadSuccess{flex:none;color:#83ed85}
+.uploadSpinner{animation:imageUploadSpin .8s linear infinite}
+@keyframes imageUploadSpin{to{transform:rotate(360deg)}}
+.productForm .uploadMessage{margin:7px 0 0;font-size:11px;color:#83ed85}
+.productFormActions{display:flex;justify-content:flex-end;gap:10px;padding-top:13px;border-top:1px solid #26322a}
+.productFormActions button{min-height:43px}
+@media(max-width:420px){.productForm{grid-template-columns:minmax(0,1fr)}.categoryOptions{gap:6px}}
