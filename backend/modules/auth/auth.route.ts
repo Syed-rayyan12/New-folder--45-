@@ -1,8 +1,11 @@
 import type { Handler } from '@/backend/http'
-import { login, logout, refresh, session, signup } from './customer.controller'
+import { login, logout, refresh, session, signup, changeCustomerPassword, forgotCustomerPassword, resetCustomerPassword } from './customer.controller'
 
 export const authRoutes: Record<string, Handler> = {
   'POST customer/signup': signup,
+  'POST customer/password': changeCustomerPassword,
+  'POST customer/forgot-password': forgotCustomerPassword,
+  'POST customer/reset-password': resetCustomerPassword,
   'POST customer/login': login,
   'POST customer/logout': logout,
   'POST customer/refresh': refresh,

@@ -1,7 +1,8 @@
+import { changePassword, requestPasswordReset, resetPassword } from './password.service'
 import { HttpError, hasSameOrigin, readBody, response, type Handler } from '@/backend/http'
 import { customerAccount, customerCookie, customerSessionSeconds, endCustomerSession,
   refreshCustomerSession, requestCustomerAccount, startCustomerSession } from './customer.service'
-import { customerCredentials, customerSignup } from './customer.types'
+import { changePasswordInput, forgotPasswordInput, resetPasswordInput, customerCredentials, customerSignup } from './customer.types'
 import { sessionResponse } from './session-response'
 
 function requireOrigin(request: Request) {
@@ -35,4 +36,25 @@ export const refresh: Handler = async request => {
   requireOrigin(request)
   const token = await refreshCustomerSession(request)
   return token ? sessionResponse(request, customerCookie, customerSessionSeconds, token) : response({ ok: true })
+}
+
+export const changeCustomerPassword: Handler = async request => {
+  requireOrigin(request)
+  const { currentPassword, password } = await readBody(request, changePasswordInput)
+  await changePassword(request, currentPassword, password)
+  return { ok: true }
+}
+
+export const forgotCustomerPassword: Handler = async request => {
+  requireOrigin(request)
+  const { email } = await readBody(request, forgotPasswordInput)
+  await requestPasswordReset(email)
+  return { ok: true }
+}
+
+export const resetCustomerPassword: Handler = async request => {
+  requireOrigin(request)
+  const { email, token, password } = await readBody(request, resetPasswordInput)
+  await resetPassword(email, token, password)
+  return sessionResponse(request, customerCookie, customerSessionSeconds)
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { CustomerLogin } from '@/components/auth/customer-login'
+import { PasswordSettings } from '@/components/auth/password-settings'
 import { ProfileFields, type CustomerProfileFields } from '@/components/auth/profile-fields'
 import { RecordModal } from '@/components/dashboard/record-modal'
 import { OrderHistoryCard, type CustomerOrder } from '@/components/ui-layer/customer-order-details'
@@ -80,6 +81,7 @@ export default function Account() {
     const params = new URLSearchParams(location.search)
     setMode(params.get('mode') ?? '')
     setView(params.get('view') === 'profile' ? 'profile' : 'orders')
+    if (params.get('mode') === 'reset') { setLoading(false); return }
     load().catch(err => setError(err.message)).finally(() => setLoading(false))
   }, [])
 
@@ -103,7 +105,7 @@ export default function Account() {
   return <main className="heritage-account-page">
     <GalaxyBackdrop />
     <div className={"heritage-account-card" + (data ? " heritage-account-card-wide" : "")}>
-    <nav aria-label="Account navigation"><a href="/">PRVLG</a> · <a href="/collection?tab=custom">Customize</a> · <a href="/dark-seed">Dark Seed</a></nav>
+    <nav aria-label="Account navigation"><a className="customer-home-link" href="/">PRVLG <span aria-hidden="true">↗</span></a></nav>
     {data && <div className="customer-account-heading"><div><h1>{view === 'profile' ? 'My profile' : 'My orders'}</h1></div><button className="customer-account-button" disabled={busy} onClick={() => void signOut()}><LogOut size={16} /> Sign out</button></div>}
     {error && <p role="alert">{error}</p>}
     {data && notice && <p role="status">{notice}</p>}
@@ -118,10 +120,11 @@ export default function Account() {
         </dl>
         {!profileData?.origin && <a className="customer-account-button" href="/">Complete your journey</a>}
       </section>}
+      {view === 'profile' && <PasswordSettings />}
       {view === 'profile' && emblemSeed !== null && <section className="customer-assigned-emblem"><h2>My heritage emblem</h2><EmblemArt seed={-emblemSeed} size={104} /><p>Emblem {String(emblemSeed).padStart(2, '0')}</p></section>}
       {view === 'orders' && data.orders.length === 0 && <p>You have no orders yet.</p>}
       {view === 'orders' && data.orders.map((order, index) => <OrderHistoryCard key={order.id} order={order} expanded={index === 0} />)}
-    </> : <CustomerLogin initialSignup={mode === 'signup'} onSignIn={finishLogin} />}
+    </> : <CustomerLogin initialReset={mode === 'reset'} initialSignup={mode === 'signup'} onSignIn={finishLogin} />}
     {profile && <RecordModal title="Edit profile" onClose={() => { if (!busy) setProfile(null) }}>
       {editError && <p role="alert">{editError}</p>}
       <form className={styles.form} onSubmit={saveProfile}>

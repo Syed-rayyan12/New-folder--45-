@@ -14,3 +14,16 @@ export const customerSignup = profileInput.extend({
   path: ['confirmPassword'], message: 'Passwords must match.',
 })
 export type CustomerSignup = z.infer<typeof customerSignup>
+
+export const passwordFields = z.object({
+  password: customerCredentials.shape.password,
+  confirmPassword: customerCredentials.shape.password,
+})
+export const changePasswordInput = passwordFields.extend({
+  currentPassword: customerCredentials.shape.password,
+}).refine(data => data.password === data.confirmPassword, { message: 'Passwords must match.' })
+export const forgotPasswordInput = customerCredentials.pick({ email: true })
+export const resetPasswordInput = passwordFields.extend({
+  email: customerCredentials.shape.email,
+  token: z.string().regex(/^\d{13}\.[a-f0-9]{64}$/),
+}).refine(data => data.password === data.confirmPassword, { message: 'Passwords must match.' })
