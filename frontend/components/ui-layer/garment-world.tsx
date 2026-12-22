@@ -23,6 +23,7 @@ const INK_COLORS = [
   {name:'Orange',value:'#ff7834'},{name:'Red',value:'#ff3d4d'},
 ]
 const TARGETS = { emblem: 'Emblem', logo: 'PRVLG logo', monogram: 'Monogram' } as const
+const STEPS = ['Clothing', 'Garment', 'Style & fit', 'Size', 'Colour', 'Personalise']
 
 function Options<T extends string>({ label, options, value, onChange, names, unavailable }: {
   label: string
@@ -65,6 +66,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
     setBackDesignColor, setBrandMonogramColor, setMonogramColor, setMockup } = useJourney()
   const visitId = currentVisitId()
   const shoulderSeed = countrySeed ? -countrySeed : 0
+  const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Partial<Personalisation>>({ fit: 'Regular', color: 'original', ...(previewOnly ? { audience: 'Men', garment: 'T-shirts', style: 'Crew neck' } : {}) })
   const [colorTarget, setColorTarget] = useState<keyof typeof TARGETS>('emblem')
   const [adding, setAdding] = useState(false)
@@ -72,6 +74,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
   const [storyOpen, setStoryOpen] = useState(false)
   const [view, setView] = useState<{ side: 'front' | 'back' }>()
   const heading = useRef<HTMLHeadingElement>(null)
+  const stepContent = useRef<HTMLDivElement>(null)
   const storyTrigger = useRef<HTMLButtonElement>(null)
   const returningFromStory = useRef(false)
   const garment = PERSONALISED_GARMENTS[draft.garment ?? 'T-shirts']
@@ -131,17 +134,21 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
     const target = returningFromStory.current ? storyTrigger.current : heading.current
     returningFromStory.current = false
     target?.focus({ preventScroll: true })
-  }, [storyOpen, transitioning])
+  }, [storyOpen, transitioning, step])
+
+  useEffect(() => { if (stepContent.current) stepContent.current.scrollTop = 0 }, [step])
 
   const configuration = personalisationSchema.safeParse({
     ...draft, journeyId: includeEmblem ? journeyId ?? undefined : undefined, visitId: includeEmblem ? visitId ?? undefined : undefined,
     includeEmblem, frontDesign: backDesign === 'none' ? frontDesign : backDesign === 'prvlg' ? 'monogram' : 'prvlg',
     emblemSeed: countrySeed ?? 0, emblemColor: monogramColor, backDesign, logoColor: backDesignColor, monogramColor: brandMonogramColor,
   })
+  const canContinue = [draft.audience, draft.garment && (previewOnly || selected), draft.style && draft.fit, draft.size, draft.color][step]
   const startAnother = () => {
     const { backDesign, frontDesign, backDesignColor, brandMonogramColor, monogramColor } = useJourney.getInitialState()
     useJourney.setState({ backDesign, frontDesign, backDesignColor, brandMonogramColor, monogramColor })
     setDraft(previous => ({ audience: previous.audience, garment: previous.garment, style: previous.style, fit: 'Regular', color: 'original' }))
+    setStep(0)
     setColorTarget('emblem')
     setView(undefined)
     setNotice('')
@@ -199,67 +206,84 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
             <p>{garment.name} · {personalisationColorName(draft.color ?? 'original')} · {draft.fit ?? 'Regular'} fit{draft.size ? ' · ' + draft.size : ''}</p>
           </div>
         </div>
-        <div className="personalisation-controls">
+        <div className="personalisation-controls personalisation-step-panel">
           <div className="personalisation-product-summary">
-            <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>Personalise your garment</h1>
+            <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>Step {step + 1} of {STEPS.length} · {STEPS[step]}</h1>
             <h2>{selected?.name ?? garment.name}</h2>
             {!previewOnly && !custom.length && <p role="status">{loaded ? 'Customisation options could not be loaded.' : 'Loading garment options...'}</p>}
             {selected && <p>{selected.description}</p>}
+            <ol className="personalisation-step-progress" aria-label="Personalisation progress">
+              {STEPS.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined} data-complete={index < step || undefined}>
+                <span>{label}</span>
+              </li>)}
+            </ol>
           </div>
-          <Options label="Clothing" options={AUDIENCES} unavailable={previewOnly ? [] : AUDIENCES.filter(a => !custom.some(p => p.categories.includes(a)))} value={draft.audience} onChange={chooseAudience} />
-          <Options label="Garment type" options={GARMENT_TYPES} unavailable={unavailable} value={draft.garment} onChange={chooseGarment} />
-          {options.length > 1 && <select aria-label="Custom product" value={selected?.id} onChange={event => selectVariant(event.target.value)}>
-            {options.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}
-          </select>}
-          <Options label="Style" options={garment.styles as readonly string[]} value={draft.style} onChange={style => setDraft(previous => ({ ...previous, style }))} />
-          <Options label="Fit" options={FITS} value={draft.fit} onChange={fit => setDraft(previous => ({ ...previous, fit }))} />
-          <Options label="Size" options={draft.audience === 'Children' ? CHILD_SIZES : ADULT_SIZES} value={draft.size} onChange={size => setDraft(previous => ({ ...previous, size }))} />
-          <fieldset className="personalisation-options personalisation-colour-options"><legend>Garment colour</legend>
-            <div className="personalisation-option-grid">
-              {GARMENT_COLORS.map(swatch => <button type="button" key={swatch.value} aria-pressed={draft.color === swatch.value}
-                onClick={() => setDraft(previous => ({ ...previous, color: swatch.value }))}>
-                <i aria-hidden="true" style={{ background: swatch.value === 'original' ? '#242b28' : swatch.value }} />
-                <span>{swatch.name}</span>
-                <span className="personalisation-option-check" aria-hidden="true">{draft.color === swatch.value && <Check size={12} />}</span>
-              </button>)}
-            </div>
-          </fieldset>
-          <BackDesignTabs onSelect={side => setView({ side })} />
-          {backDesign === 'none' && <div className="mockup-back-design front-branding-options">
-            <span>{draft.garment === 'Bottoms' ? 'Choose front branding' : 'Choose front branding (left chest)'}</span>
-            <div role="group" aria-label="Front branding">
-              <button type="button" aria-pressed={frontDesign === 'prvlg'} onClick={() => { useJourney.setState({ frontDesign: 'prvlg' }); setView({ side: 'front' }) }}>PRVLG logo</button>
-              <button type="button" aria-pressed={frontDesign === 'monogram'} onClick={() => { useJourney.setState({ frontDesign: 'monogram' }); setView({ side: 'front' }) }}>Monogram</button>
-            </div>
-          </div>}
-          {(origin && destination || includeEmblem) && <label className="personalisation-emblem-toggle"><input type="checkbox" checked={includeEmblem}
-            onChange={event => { useJourney.setState({ includeEmblem: event.target.checked }); setView({ side: 'front' }) }} /> Include heritage emblem</label>}
-          {includeEmblem && <p role="status">{countrySeed ? (draft.garment === 'Bottoms' ? 'Left leg' : 'Left arm') + ' · Heritage emblem #' + countrySeed : 'No emblem is assigned to this origin. You can continue without an emblem.'}</p>}
-          <Options<keyof typeof TARGETS> label="Artwork colour" options={['emblem', 'logo', 'monogram']} names={TARGETS} value={colorTarget} onChange={chooseArtwork} />
-          <div className="mockup-color-swatches" role="group" aria-label={TARGETS[colorTarget] + ' colour'}>
-            {INK_COLORS.map(swatch => <button key={swatch.value} type="button" aria-label={swatch.name} title={swatch.name}
-              aria-pressed={currentColor === swatch.value} onClick={() => setInk(swatch.value)} style={{ '--swatch': swatch.value } as React.CSSProperties} />)}
-          </div>
-          <div className="personalisation-ink-tools">
-            <label className="mockup-custom-color">Custom colour<input aria-label={`Custom ${TARGETS[colorTarget]} colour`} type="color" value={currentColor}
-              onChange={event => setInk(event.target.value)} /></label>
-            {colorTarget !== 'emblem' && <button type="button" className="mockup-match-emblem" onClick={() => setInk(monogramColor)}>Match emblem colour</button>}
-          </div>
-          <div className="personalisation-buy">
-            {previewOnly ? <strong>Personalisation preview</strong> : <>
-              <strong>{selected && available(selected) ? formatPrice(selected.priceCents) : 'Unavailable'}</strong>
-              <button type="button" disabled={adding || !configuration.success || !available(selected) || (includeEmblem && !countrySeed)} className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}><ShoppingBag size={18} aria-hidden="true" /> {adding ? 'Adding...' : 'Add to basket'}</button>
+          <div className="personalisation-step-content" ref={stepContent}>
+            {step === 0 && <Options label="Clothing" options={AUDIENCES} unavailable={previewOnly ? [] : AUDIENCES.filter(a => !custom.some(p => p.categories.includes(a)))} value={draft.audience} onChange={chooseAudience} />}
+            {step === 1 && <>
+              <Options label="Garment type" options={GARMENT_TYPES} unavailable={unavailable} value={draft.garment} onChange={chooseGarment} />
+              {options.length > 1 && <select aria-label="Custom product" value={selected?.id} onChange={event => selectVariant(event.target.value)}>
+                {options.map(product => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}
+              </select>}
             </>}
-          </div>
-          {!previewOnly && !draft.size && <p>Select a size to add your garment to the basket.</p>}
-          <p role="status">{notice}</p>
-          <div className="personalisation-actions">
-            <button ref={storyTrigger} type="button" onPointerEnter={() => preloadGarmentPreview(DEFAULT_MOCKUPS[1])}
-              onClick={() => transition(() => setStoryOpen(true))}>Read the Heritage Story <ArrowRight size={16} /></button>
+            {step === 2 && <>
+              <Options label="Style" options={garment.styles as readonly string[]} value={draft.style} onChange={style => setDraft(previous => ({ ...previous, style }))} />
+              <Options label="Fit" options={FITS} value={draft.fit} onChange={fit => setDraft(previous => ({ ...previous, fit }))} />
+            </>}
+            {step === 3 && <Options label="Size" options={draft.audience === 'Children' ? CHILD_SIZES : ADULT_SIZES} value={draft.size} onChange={size => setDraft(previous => ({ ...previous, size }))} />}
+            {step === 4 && <fieldset className="personalisation-options personalisation-colour-options"><legend>Garment colour</legend>
+              <div className="personalisation-option-grid">
+                {GARMENT_COLORS.map(swatch => <button type="button" key={swatch.value} aria-pressed={draft.color === swatch.value}
+                  onClick={() => setDraft(previous => ({ ...previous, color: swatch.value }))}>
+                  <i aria-hidden="true" style={{ background: swatch.value === 'original' ? '#242b28' : swatch.value }} />
+                  <span>{swatch.name}</span>
+                  <span className="personalisation-option-check" aria-hidden="true">{draft.color === swatch.value && <Check size={12} />}</span>
+                </button>)}
+              </div>
+            </fieldset>}
+            {step === 5 && <>
+              <BackDesignTabs onSelect={side => setView({ side })} />
+              {backDesign === 'none' && <div className="mockup-back-design front-branding-options">
+                <span>{draft.garment === 'Bottoms' ? 'Choose front branding' : 'Choose front branding (left chest)'}</span>
+                <div role="group" aria-label="Front branding">
+                  <button type="button" aria-pressed={frontDesign === 'prvlg'} onClick={() => { useJourney.setState({ frontDesign: 'prvlg' }); setView({ side: 'front' }) }}>PRVLG logo</button>
+                  <button type="button" aria-pressed={frontDesign === 'monogram'} onClick={() => { useJourney.setState({ frontDesign: 'monogram' }); setView({ side: 'front' }) }}>Monogram</button>
+                </div>
+              </div>}
+              {(origin && destination || includeEmblem) && <label className="personalisation-emblem-toggle"><input type="checkbox" checked={includeEmblem}
+                onChange={event => { useJourney.setState({ includeEmblem: event.target.checked }); setView({ side: 'front' }) }} /> Include heritage emblem</label>}
+              {includeEmblem && <p role="status">{countrySeed ? (draft.garment === 'Bottoms' ? 'Left leg' : 'Left arm') + ' · Heritage emblem #' + countrySeed : 'No emblem is assigned to this origin. You can continue without an emblem.'}</p>}
+              <Options<keyof typeof TARGETS> label="Artwork colour" options={['emblem', 'logo', 'monogram']} names={TARGETS} value={colorTarget} onChange={chooseArtwork} />
+              <div className="mockup-color-swatches" role="group" aria-label={TARGETS[colorTarget] + ' colour'}>
+                {INK_COLORS.map(swatch => <button key={swatch.value} type="button" aria-label={swatch.name} title={swatch.name}
+                  aria-pressed={currentColor === swatch.value} onClick={() => setInk(swatch.value)} style={{ '--swatch': swatch.value } as React.CSSProperties} />)}
+              </div>
+              <div className="personalisation-ink-tools">
+                <label className="mockup-custom-color">Custom colour<input aria-label={`Custom ${TARGETS[colorTarget]} colour`} type="color" value={currentColor}
+                  onChange={event => setInk(event.target.value)} /></label>
+                {colorTarget !== 'emblem' && <button type="button" className="mockup-match-emblem" onClick={() => setInk(monogramColor)}>Match emblem colour</button>}
+              </div>
+            </>}
+            </div>
+            {step === 5 && <>
+              <div className="personalisation-buy">
+                {previewOnly ? <strong>Personalisation preview</strong> : <>
+                  <strong>{selected && available(selected) ? formatPrice(selected.priceCents) : 'Unavailable'}</strong>
+                  <button type="button" disabled={adding || !configuration.success || !available(selected) || (includeEmblem && !countrySeed)} className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}><ShoppingBag size={18} aria-hidden="true" /> {adding ? 'Adding...' : 'Add to basket'}</button>
+                </>}
+              </div>
+              {!previewOnly && !draft.size && <p>Select a size to add your garment to the basket.</p>}
+              <p role="status">{notice}</p>
+            </>}
+            <div className="personalisation-actions">
+              {step > 0 && <button type="button" onClick={() => setStep(step - 1)}><ArrowLeft size={16} /> Back</button>}
+              {step < STEPS.length - 1 && <button type="button" className="collection-primary" disabled={!canContinue} onClick={() => setStep(step + 1)}>Next <ArrowRight size={16} /></button>}
+              {step === STEPS.length - 1 &&
+              <button ref={storyTrigger} type="button" onPointerEnter={() => preloadGarmentPreview(DEFAULT_MOCKUPS[1])}
+                onClick={() => transition(() => setStoryOpen(true))}>Read the Heritage Story <ArrowRight size={16} /></button>}
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
-}
-
+    </section>
+  }

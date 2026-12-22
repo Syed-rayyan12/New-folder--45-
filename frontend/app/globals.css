@@ -857,3 +857,19 @@ dialog[data-admin-record] input,dialog[data-admin-record] select,dialog[data-adm
   .personalisation-preview-toolbar button{min-height:32px;padding:5px 12px}
   .personalisation-preview-toolbar p{font-size:11px}
 }
+
+.personalisation-step-panel{gap:16px}
+.personalisation-step-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0 0;padding:0;list-style:none}
+.personalisation-step-progress li{border-top:2px solid var(--studio-line);padding-top:7px;color:var(--studio-muted);font-size:9px;text-align:center}
+.personalisation-step-progress li[data-complete]{border-color:#87a879;color:#c5dbba}
+.personalisation-step-progress li[aria-current=step]{border-color:var(--studio-accent);color:var(--studio-accent)}
+.personalisation-step-content{display:grid;gap:14px;min-height:0;align-content:start;overflow:auto;max-height:clamp(180px,calc(100svh - 340px),430px);padding:3px 4px 4px;scrollbar-width:thin;scrollbar-color:#708369 #101611}
+.personalisation-step-content .mockup-back-design{margin-bottom:0}
+.personalisation-step-panel .personalisation-actions{padding-top:12px;border-top:1px solid var(--studio-line)}
+.personalisation-step-panel .personalisation-actions .collection-primary{padding-inline:20px}
+@media(max-width:740px){
+  .personalisation-step-content{max-height:none;overflow:visible}
+  .personalisation-step-progress li{font-size:9px}
+}
+.personalisation-step-panel .personalisation-actions button.collection-primary{border-color:var(--studio-accent);background:var(--studio-accent);color:#17220e}
+.personalisation-step-panel .personalisation-actions button.collection-primary:disabled{border-color:var(--studio-line);background:#19201a;color:#9da499}
