@@ -833,3 +833,27 @@ dialog[data-admin-record] input,dialog[data-admin-record] select,dialog[data-adm
 .customer-forgot-link{display:block}
 .customer-password-settings{margin-top:20px}
 .customer-password-settings h2{font-size:20px;font-weight:600}
+
+.personalisation-live-editor{grid-template-columns:minmax(0,1fr) minmax(340px,430px);gap:24px}
+.personalisation-live-preview{position:sticky;top:20px;align-self:start;min-width:0;border:1px solid var(--studio-line);border-radius:18px;background:radial-gradient(ellipse at center,#27352b88,#0a100ce8 72%);overflow:hidden}
+.personalisation-live-preview .personalisation-preview{height:clamp(250px,calc(100svh - 210px),720px)}
+.personalisation-preview-toolbar{display:grid;justify-items:center;gap:10px;padding:12px;border-top:1px solid var(--studio-line)}
+.personalisation-preview-toolbar [role=group]{display:flex;gap:8px}
+.personalisation-preview-toolbar button{min-height:36px;padding:7px 16px;border:1px solid var(--studio-line);border-radius:8px;color:var(--studio-text);font-size:12px;background:#101a13}
+.personalisation-preview-toolbar button[aria-pressed=true]{border-color:var(--studio-accent);color:var(--studio-accent)}
+.personalisation-preview-toolbar p{color:var(--studio-muted);font-size:12px;text-align:center}
+.personalisation-live-editor .personalisation-colour-options .personalisation-option-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.personalisation-live-editor .personalisation-colour-options button{position:relative;display:grid;justify-items:center;gap:5px;min-height:74px;padding:8px 4px;text-align:center}
+.personalisation-live-editor .personalisation-colour-options .personalisation-option-check{top:5px;right:5px}
+.personalisation-emblem-toggle{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--studio-text)}
+.personalisation-emblem-toggle input{appearance:auto;width:17px;height:17px;accent-color:var(--studio-accent)}
+.personalisation-live-editor .personalisation-basket-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-width:120px;padding:0 16px;border-radius:9px;font-size:12px;font-weight:600}
+.personalisation-live-editor .personalisation-basket-action:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:740px){
+  .personalisation-live-editor{grid-template-columns:minmax(0,1fr);gap:12px}
+  .personalisation-live-preview{top:0;z-index:3;background:#111a14}
+  .personalisation-live-preview .personalisation-preview{height:clamp(160px,35svh,340px)}
+  .personalisation-preview-toolbar{gap:5px;padding:6px}
+  .personalisation-preview-toolbar button{min-height:32px;padding:5px 12px}
+  .personalisation-preview-toolbar p{font-size:11px}
+}
