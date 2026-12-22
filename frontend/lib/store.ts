@@ -126,7 +126,10 @@ export const useJourney = create<JourneyState>((set, get) => ({
   backDesign: 'prvlg',
   frontDesign: 'monogram',
   includeEmblem: true,
-  setBackDesign: (backDesign) => set({backDesign}),
+  setBackDesign: (backDesign) => set(state => ({
+    backDesign,
+    frontDesign: backDesign === 'none' ? state.frontDesign : backDesign === 'prvlg' ? 'monogram' : 'prvlg',
+  })),
   backDesignColor: '#f2f0e8',
   setBackDesignColor: (backDesignColor) => set({backDesignColor}),
   brandMonogramColor: '#f2f0e8',

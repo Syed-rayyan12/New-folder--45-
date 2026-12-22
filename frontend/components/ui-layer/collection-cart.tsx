@@ -186,6 +186,7 @@ function PersonalisedDetails({ configuration }: { configuration: Personalisation
       <p>{configuration.garment === 'Bottoms' ? 'Left leg' : 'Left arm'} · Heritage emblem #{configuration.emblemSeed}</p>
     </>}
     <p>{audience} · {style} · {fit} fit · {size} · {personalisationColorName(color)}</p>
+    <p>Front branding: {(configuration.frontDesign ?? (backDesign === 'monogram' ? 'prvlg' : 'monogram')) === 'prvlg' ? 'PRVLG logo' : 'Monogram'}</p>
     <p>Back design: {backDesign === "none" ? "None" : backDesign === "prvlg" ? "PRVLG" : "Monogram"}</p>
     <p>Emblem {emblemColor.toUpperCase()} · Logo {logoColor.toUpperCase()} · Monogram {monogramColor.toUpperCase()}</p>
   </div>;

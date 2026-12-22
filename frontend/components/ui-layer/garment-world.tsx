@@ -47,13 +47,13 @@ function Options<T extends string>({ label, options, value, onChange, names, una
   </fieldset>
 }
 
-function BackDesignTabs() {
+function BackDesignTabs({ onSelect }: { onSelect: (side: 'front' | 'back') => void }) {
   const design = useJourney(state => state.backDesign)
   const setDesign = useJourney(state => state.setBackDesign)
   return <div className="mockup-back-design"><span>Back design</span><div role="group" aria-label="Back print design">
-    <button type="button" aria-pressed={design === 'prvlg'} onClick={() => setDesign('prvlg')}>PRVLG</button>
-    <button type="button" aria-pressed={design === 'monogram'} onClick={() => setDesign('monogram')}>Monogram</button>
-    <button type="button" aria-pressed={design === 'none'} onClick={() => setDesign('none')}>No back design</button>
+    <button type="button" aria-pressed={design === 'prvlg'} onClick={() => { setDesign('prvlg'); onSelect('back') }}>PRVLG</button>
+    <button type="button" aria-pressed={design === 'monogram'} onClick={() => { setDesign('monogram'); onSelect('back') }}>Monogram</button>
+    <button type="button" aria-pressed={design === 'none'} onClick={() => { setDesign('none'); onSelect('front') }}>No back design</button>
   </div></div>
 }
 
@@ -126,8 +126,8 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
   }
 
   const startAnother = () => {
-    const { backDesign, backDesignColor, brandMonogramColor, monogramColor } = useJourney.getInitialState()
-    useJourney.setState({ backDesign, backDesignColor, brandMonogramColor, monogramColor })
+    const { backDesign, frontDesign, backDesignColor, brandMonogramColor, monogramColor } = useJourney.getInitialState()
+    useJourney.setState({ backDesign, frontDesign, backDesignColor, brandMonogramColor, monogramColor })
     setDraft({})
     setStep(0)
     setColorTarget('emblem')
@@ -231,14 +231,18 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
             {selected && <p>{selected.description}</p>}
             <p>{draft.audience} · {draft.style} · {draft.fit} fit · {draft.size} · {personalisationColorName(configuration.data.color)}</p>
           </div>
-          <BackDesignTabs />
+          <BackDesignTabs onSelect={side => setView({ side })} />
+          {backDesign === 'none' && <div className="mockup-back-design front-branding-options">
+            <span>{draft.garment === 'Bottoms' ? 'Choose front branding' : 'Choose front branding (left chest)'}</span>
+            <div role="group" aria-label="Front branding">
+              <button type="button" aria-pressed={frontDesign === 'prvlg'} onClick={() => { useJourney.setState({ frontDesign: 'prvlg' }); setView({ side: 'front' }) }}>PRVLG logo</button>
+              <button type="button" aria-pressed={frontDesign === 'monogram'} onClick={() => { useJourney.setState({ frontDesign: 'monogram' }); setView({ side: 'front' }) }}>Monogram</button>
+            </div>
+          </div>}
           <div role="group" aria-label="Garment view" className="mockup-back-design">
             <button type="button" onClick={() => setView({ side: 'front' })}>Front view</button>
             <button type="button" onClick={() => setView({ side: 'back' })}>Back view</button>
           </div>
-          {backDesign === 'none' && <Options label={draft.garment === 'Bottoms' ? 'Front branding' : 'Left chest branding'} options={['prvlg', 'monogram'] as const}
-            names={{ prvlg: 'PRVLG HERITAGE', monogram: 'Monogram' }} value={frontDesign}
-            onChange={frontDesign => useJourney.setState({ frontDesign })} />}
           {origin && destination && <label><input type="checkbox" checked={includeEmblem}
             onChange={event => useJourney.setState({ includeEmblem: event.target.checked })} /> Include heritage emblem</label>}
           <Options<keyof typeof TARGETS> label="Artwork colour" options={['emblem', 'logo', 'monogram']} names={TARGETS} value={colorTarget} onChange={setColorTarget} />
