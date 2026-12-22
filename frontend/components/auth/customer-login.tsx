@@ -2,17 +2,31 @@
 
 import { clearJourneyDraft, journeyDraft } from '@/lib/customer-journey'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ProfileFields } from './profile-fields'
 import { PasswordField } from './password-field'
 
 export function CustomerLogin({ onSignIn, initialSignup = false, initialReset = false }: { onSignIn: () => Promise<void>; initialSignup?: boolean; initialReset?: boolean }) {
   const [signup, setSignup] = useState(initialSignup)
   const [forgot, setForgot] = useState(false)
-  const [reset, setReset] = useState(initialReset)
+  const [reset, setReset] = useState(false)
+  const [recoveryEnabled, setRecoveryEnabled] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/customer/password-reset', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(status => {
+        if (!controller.signal.aborted && status?.enabled === true) {
+          setRecoveryEnabled(true)
+          if (initialReset) setReset(true)
+        }
+      }).catch(() => {})
+    return () => controller.abort()
+  }, [initialReset])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,7 +102,7 @@ export function CustomerLogin({ onSignIn, initialSignup = false, initialReset = 
       {signup && <PasswordField name="confirmPassword" label="Confirm password" autoComplete="new-password" />}
       <button className="collection-primary" disabled={busy}>{signup ? 'Create account' : 'Sign in'}</button>
     </form>
-    {!signup && <button type="button" className="heritage-auth-switch customer-forgot-link" disabled={busy} onClick={() => { setForgot(true); setError(''); setMessage('') }}>Forgot password?</button>}
+    {recoveryEnabled && !signup && <button type="button" className="heritage-auth-switch customer-forgot-link" disabled={busy} onClick={() => { setForgot(true); setError(''); setMessage('') }}>Forgot password?</button>}
     <button type="button" className="heritage-auth-switch" disabled={busy} onClick={() => { setSignup(!signup); setError(''); setMessage('') }}>
       {signup ? 'Back to sign in' : 'Create an account'}
     </button>

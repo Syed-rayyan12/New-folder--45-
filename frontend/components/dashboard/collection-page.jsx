@@ -23,8 +23,25 @@ function ProductForm({ item, collection, save, cancel, busy }) {
   const custom = collection === 'CUSTOM'
   const [madeToOrder,setMode] = useState(Boolean(item.madeToOrder))
   const [categories,setCategories] = useState(item.categories ?? [])
+  const [image, setImage] = useState(item.image ?? '')
+  const [file, setFile] = useState(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  async function uploadImage() {
+    if (!file || uploading) return
+    setUploadError('')
+    if (file.size > 10 * 1024 * 1024) { setUploadError('Images must be 10 MB or smaller.'); return }
+    setUploading(true)
+    try {
+      const result = await dashboardRequest('media/products', { method: 'POST', headers: { 'Content-Type': file.type }, body: file })
+      setImage(result.url)
+      setFile(null)
+    } catch (error) { setUploadError(error.message || 'Image upload failed.') }
+    finally { setUploading(false) }
+  }
   function submit(e) {
     e.preventDefault()
+    if (uploading) return
     const fields = Object.fromEntries(new FormData(e.currentTarget))
     save('products', item, { ...fields, collection, categories, madeToOrder, garment: fields.garment || null,
       stock: madeToOrder ? (item.stock ?? 0) : Number(fields.stock),
@@ -44,11 +61,15 @@ function ProductForm({ item, collection, save, cancel, busy }) {
     {madeToOrder ? <p>Orders do not deduct stock. Any existing count is kept for later.</p> :
       <label>Available units across all selected categories<input name="stock" required type="number" min="0" max="1000000" defaultValue={item.stock ?? 0}/></label>}
     {custom && <label>Garment template<select name="garment" defaultValue={item.garment}>{['T-shirts','Hoodies','Sweatshirts','Bottoms'].map(g=><option key={g}>{g}</option>)}</select></label>}
-    <label>Image URL or /images/ path<input name="image" required defaultValue={item.image} placeholder="https://…" /></label>
+    <label>Image URL or /images/ path<input name="image" required value={image} onChange={event => setImage(event.target.value)} placeholder="https://…" /></label>
+    <label>Upload product image<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading || busy} onChange={event => { setFile(event.target.files?.[0] ?? null); setUploadError('') }} /></label>
+    <button type="button" disabled={!file || uploading || busy} onClick={() => void uploadImage()}>{uploading ? 'Uploading image…' : 'Upload to storage'}</button>
+    {uploadError && <p role="alert">{uploadError}</p>}
+    {image.startsWith('/api/media/products/') && <img src={image} alt="Product image preview" style={{ width: 120, height: 120, objectFit: 'contain' }} />}
     <label>Description<textarea name="description" maxLength={1000} defaultValue={item.description}/></label>
     <label><span><input type="checkbox" name="published" defaultChecked={item.published}/> Published in store</span></label>
     <label><span><input type="checkbox" name="previewOnly" defaultChecked={item.previewOnly}/> Coming soon · preview only</span></label>
-    <div><button className={s.primary} disabled={busy || !categories.length}>Save product</button> <button type="button" onClick={cancel}>Cancel</button></div>
+    <div><button className={s.primary} disabled={busy || uploading || !categories.length}>Save product</button> <button type="button" onClick={cancel}>Cancel</button></div>
   </form>
 }
 

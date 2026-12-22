@@ -31,7 +31,12 @@ function signature(email: string, expiry: string, passwordHash: string) {
   return createHmac('sha256', passwordHash).update('password-reset:' + email + ':' + expiry).digest('hex')
 }
 
+export function passwordResetEnabled() {
+  return process.env.PASSWORD_RESET_ENABLED === 'true' && Boolean(process.env.RESEND_API_KEY && process.env.PASSWORD_RESET_FROM && process.env.PASSWORD_RESET_ORIGIN)
+}
+
 export async function requestPasswordReset(email: string) {
+  if (!passwordResetEnabled()) throw new HttpError(404, 'Password reset is currently unavailable.')
   const apiKey = process.env.RESEND_API_KEY
   const from = process.env.PASSWORD_RESET_FROM
   const origin = process.env.PASSWORD_RESET_ORIGIN
@@ -51,6 +56,7 @@ export async function requestPasswordReset(email: string) {
 }
 
 export async function resetPassword(email: string, token: string, password: string) {
+  if (!passwordResetEnabled()) throw new HttpError(404, 'Password reset is currently unavailable.')
   await limit('reset-verify:' + email)
   const account = await findCustomer(email)
   const [expiry, supplied] = token.split('.')

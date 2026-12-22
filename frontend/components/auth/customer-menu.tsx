@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight, CheckCircle2, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CheckCircle2, ShoppingBag, UserRound, X } from 'lucide-react'
+import { CustomerLogin } from './customer-login'
 
 export async function requireCustomer() {
   try {
@@ -31,7 +32,6 @@ export function CustomerMenu({ inline = false, onHome = false }: { inline?: bool
   }, [open])
   const [signedIn, setSignedIn] = useState(false)
   const [visible, setVisible] = useState(false)
-  const [prompt, setPrompt] = useState('')
   useEffect(() => {
     setVisible(onHome || (location.pathname !== '/' && !/^\/(main-dashboard|admin)(\/|$)/.test(location.pathname)))
     const refresh = async () => {
@@ -42,18 +42,12 @@ export function CustomerMenu({ inline = false, onHome = false }: { inline?: bool
         if (authenticated) void fetch('/api/customer/refresh', { method: 'POST' }).catch(() => {})
       } catch { setSignedIn(false) }
     }
-    const signup = () => setPrompt('Create an account to continue.')
-    const error = () => setPrompt('Could not verify your session. Please try again.')
     void refresh()
     window.addEventListener('prvlg-auth', refresh)
     window.addEventListener('focus', refresh)
-    window.addEventListener('prvlg-signup', signup)
-    window.addEventListener('prvlg-session-error', error)
     return () => {
       window.removeEventListener('prvlg-auth', refresh)
       window.removeEventListener('focus', refresh)
-      window.removeEventListener('prvlg-signup', signup)
-      window.removeEventListener('prvlg-session-error', error)
     }
   }, [onHome])
   if (!visible) return null
@@ -71,14 +65,60 @@ export function CustomerMenu({ inline = false, onHome = false }: { inline?: bool
         </motion.nav>}
       </AnimatePresence>
     </div>
-    {prompt && <div className="collection-cart-backdrop" style={{position:'fixed', inset:0, zIndex:200, display:'grid', placeItems:'center', background:'#000a'}}>
-      <section role="dialog" aria-modal="true" aria-label="Customer account" style={{padding:24, background:'#151515', maxWidth:360}}>
-        <p>{prompt}</p>
-        {prompt.startsWith('Create') && <a className="collection-primary" href="/account?mode=signup">Sign up</a>}
-        <button type="button" autoFocus onClick={() => setPrompt('')}>Close</button>
-      </section>
-    </div>}
   </>
+}
+
+export function CustomerAuthPrompt() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [mode, setMode] = useState<'choose' | 'login' | 'signup' | 'error' | 'success' | null>(null)
+  useEffect(() => {
+    const signup = () => setMode('choose')
+    const error = () => setMode('error')
+    window.addEventListener('prvlg-signup', signup)
+    window.addEventListener('prvlg-session-error', error)
+    return () => {
+      window.removeEventListener('prvlg-signup', signup)
+      window.removeEventListener('prvlg-session-error', error)
+    }
+  }, [])
+
+  const open = mode !== null
+  useEffect(() => {
+    const element = dialog.current
+    if (open && element && !element.open) element.showModal()
+    return () => { if (element?.open) element.close() }
+  }, [open])
+
+  return <dialog ref={dialog} className="customer-auth-prompt" aria-label="Customer account" data-mode={mode ?? undefined}
+    onCancel={event => { event.preventDefault(); setMode(null) }}
+    onClick={event => { if (event.target === event.currentTarget) setMode(null) }}>
+    {mode && <div className="customer-auth-prompt-content">
+      <button type="button" className="customer-auth-prompt-close" aria-label="Close account dialog" onClick={() => setMode(null)}><X size={20} /></button>
+      {mode === 'choose' ? <>
+        <span className="customer-auth-prompt-icon"><ShoppingBag size={27} aria-hidden="true" /></span>
+        <h2>Make it yours.</h2>
+        <p>Sign in or create your PRVLG account to continue shopping and save your selections.</p>
+        <div className="customer-auth-prompt-actions">
+          <button type="button" className="collection-primary" onClick={() => setMode('signup')}>Create account <ArrowUpRight size={17} /></button>
+          <button type="button" onClick={() => setMode('login')}>Sign in <ArrowUpRight size={17} /></button>
+        </div>
+        <button type="button" className="customer-auth-prompt-back" onClick={() => setMode(null)}>Continue browsing</button>
+      </> : mode === 'success' ? <>
+        <span className="customer-auth-prompt-icon"><CheckCircle2 size={27} aria-hidden="true" /></span>
+        <h2>You're signed in.</h2>
+        <p>Your account is ready. You can now continue shopping.</p>
+        <button type="button" className="collection-primary" onClick={() => setMode(null)}>Continue shopping</button>
+      </> : mode === 'error' ? <>
+        <span className="customer-auth-prompt-icon"><UserRound size={27} aria-hidden="true" /></span>
+        <h2>Could not verify your session</h2>
+        <p>Please try again.</p>
+        <button type="button" className="collection-primary" onClick={() => setMode(null)}>Close</button>
+      </> : <>
+        <button type="button" className="customer-auth-prompt-back" onClick={() => setMode('choose')}><ArrowLeft size={15} /> Back</button>
+        <CustomerLogin key={mode} initialSignup={mode === 'signup'} onSignIn={async () => setMode('success')} />
+      </>}
+    </div>}
+  </dialog>
 }
 
 export function CustomerLoginToast() {

@@ -873,3 +873,23 @@ dialog[data-admin-record] input,dialog[data-admin-record] select,dialog[data-adm
 }
 .personalisation-step-panel .personalisation-actions button.collection-primary{border-color:var(--studio-accent);background:var(--studio-accent);color:#17220e}
 .personalisation-step-panel .personalisation-actions button.collection-primary:disabled{border-color:var(--studio-line);background:#19201a;color:#9da499}
+
+.customer-auth-prompt{margin:auto;width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #caff9b55;border-radius:18px;background:#101914;color:#edf5e9;box-shadow:0 28px 100px #000b;overflow:auto}
+.customer-auth-prompt[data-mode=signup]{width:min(600px,calc(100vw - 32px))}
+.customer-auth-prompt::backdrop{background:#030906b8;backdrop-filter:blur(7px)}
+.customer-auth-prompt-content{position:relative;padding:32px;display:grid;gap:16px}
+.customer-auth-prompt-close{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:36px;height:36px;border:1px solid #91ad9540;border-radius:50%;color:#c7d7c9;cursor:pointer}
+.customer-auth-prompt-close:hover{border-color:#caff9b;color:#caff9b}
+.customer-auth-prompt-icon{display:grid;place-items:center;width:56px;height:56px;border:1px solid #caff9b44;background:#caff9b0e;color:#caff9b;border-radius:16px}
+.customer-auth-prompt h1,.customer-auth-prompt h2{font-size:28px;line-height:1.2;letter-spacing:-.035em;margin:0}
+.customer-auth-prompt p{font-size:14px;line-height:1.65;color:#b5c7b9;margin:0}
+.customer-auth-prompt [role=alert]{color:#ffb6a6}
+.customer-auth-prompt [role=status]{color:#caff9b}
+.customer-auth-prompt-actions{display:grid;gap:10px;margin-top:5px}
+.customer-auth-prompt-actions button{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:12px 16px;border:1px solid #caff9b60;border-radius:9px;color:#caff9b;font-size:14px;cursor:pointer}
+.customer-auth-prompt .collection-primary{background:#caff9b;color:#17220e;font-weight:650;border-radius:9px}
+.customer-auth-prompt-back{display:inline-flex;align-items:center;justify-self:center;gap:8px;color:#b4c7b8;font-size:13px;min-height:32px}
+.customer-auth-prompt .heritage-auth-form{margin-top:0}
+.customer-auth-prompt .heritage-auth-switch{margin-top:0;justify-self:start}
+.customer-auth-prompt button:focus-visible{outline:2px solid #caff9b;outline-offset:3px}
+@media(max-width:480px){.customer-auth-prompt-content{padding:24px;gap:13px}.customer-auth-prompt h1,.customer-auth-prompt h2{font-size:24px}}

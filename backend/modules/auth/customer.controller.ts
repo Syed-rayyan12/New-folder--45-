@@ -1,4 +1,4 @@
-import { changePassword, requestPasswordReset, resetPassword } from './password.service'
+import { changePassword, passwordResetEnabled, requestPasswordReset, resetPassword } from './password.service'
 import { HttpError, hasSameOrigin, readBody, response, type Handler } from '@/backend/http'
 import { customerAccount, customerCookie, customerSessionSeconds, endCustomerSession,
   refreshCustomerSession, requestCustomerAccount, startCustomerSession } from './customer.service'
@@ -51,6 +51,8 @@ export const forgotCustomerPassword: Handler = async request => {
   await requestPasswordReset(email)
   return { ok: true }
 }
+
+export const passwordResetStatus: Handler = async () => ({ enabled: passwordResetEnabled() })
 
 export const resetCustomerPassword: Handler = async request => {
   requireOrigin(request)

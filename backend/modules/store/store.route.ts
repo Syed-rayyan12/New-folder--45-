@@ -7,12 +7,13 @@ import { AUDIENCES, customTemplates, personalisationSchema } from './configurati
 import { customerAccount } from '@/backend/modules/auth/customer.service'
 import { quoteCustom } from './customize.service'
 import { revenue } from './revenue.controller'
+import { productMediaPath, readProductMedia, uploadProductMedia } from './product-media'
 
 const collection = z.enum(['CUSTOM', 'DARK_SEED'])
 const text = (max: number) => z.string().trim().min(1).max(max)
 const productInput = z.object({
   collection: z.literal('DARK_SEED'), name: text(120), sku: text(64).toUpperCase().regex(/^[A-Z0-9._-]+$/),
-  image: text(1000).regex(/^(\/images\/|https:\/\/)/),
+  image: text(1000).refine(value => /^(\/images\/|https:\/\/)/.test(value) || productMediaPath.test(value)),
   description: z.string().trim().max(1000),
   garment: z.null(),
   categories: z.array(z.enum(AUDIENCES)).min(1).max(3).transform(values=>[...new Set(values)]),
@@ -188,6 +189,8 @@ const deleteOrder: Handler = async (_, [id]) => db.$transaction(async tx => {
 })
 
 export const storeRoutes: Record<string, Handler> = {
+  'POST dashboard/media/products': uploadProductMedia,
+  'GET media/products/:filename': readProductMedia,
   'GET customize': async () => customTemplates(),
   'POST customize/quote': async request => {
     if (!hasSameOrigin(request)) throw new HttpError(403, 'A same-origin request is required.')
