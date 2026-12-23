@@ -40,6 +40,6 @@ export function GarmentPreview({ showModel = true, lazy = false, ...props }: Com
   return <div className="garment-preview">
     {props.asset.modelSrc
       ? showModel && <Model {...props} />
-      : <GarmentPoster asset={props.asset} view={props.hoverView} lazy={lazy} />}
+      : <GarmentPoster asset={props.asset} view={props.hoverView ?? props.view?.side} lazy={lazy} />}
   </div>
 }

@@ -24,8 +24,8 @@ function StudioOrbit({ active, distance, view }: { active: boolean; distance: nu
     invalidate()
   }, [camera, controls, invalidate, view])
   return <OrbitControls makeDefault enabled={active} enablePan={false} enableZoom
-    minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={.15} maxPolarAngle={Math.PI-.15}
-    enableDamping dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}
+    minDistance={distance*.28} maxDistance={distance*1.8} minPolarAngle={view ? Math.PI / 2 : .15} maxPolarAngle={view ? Math.PI / 2 : Math.PI - .15}
+    enableDamping={!view} dampingFactor={.08} rotateSpeed={.65} zoomSpeed={.7}
     />
 }
 
@@ -181,7 +181,7 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
     useLoader.clear(TextureLoader,'/images/monogram-globe.png')
     setAttempt(value=>value+1)
   }
-  return <div ref={host} className="mockup-3d-viewer" role="group" aria-label={hoverView ? `${asset.name}. Move the mouse or drag to rotate.` : `${asset.name}. Drag to rotate, scroll or pinch to zoom, double-click to reset.`} data-model-src={asset.modelSrc} data-model-state={failed?'error':loaded?'ready':'loading'} aria-busy={!loaded&&!failed} onKeyDown={event=>{if(active)event.stopPropagation()}} onPointerDown={event=>{if(active)event.stopPropagation()}} onDoubleClick={event=>{if(active){event.stopPropagation();setReset(value=>value+1)}}}>
+  return <div ref={host} className="mockup-3d-viewer" role="group" aria-label={hoverView ? `${asset.name}. Move the mouse or drag to rotate.` : `${asset.name}. Drag ${view ? 'left or right ' : ''}to rotate, scroll or pinch to zoom, double-click to reset.`} data-model-src={asset.modelSrc} data-model-state={failed?'error':loaded?'ready':'loading'} aria-busy={!loaded&&!failed} onKeyDown={event=>{if(active)event.stopPropagation()}} onPointerDown={event=>{if(active)event.stopPropagation()}} onDoubleClick={event=>{if(active){event.stopPropagation();setReset(value=>value+1)}}}>
     <ModelBoundary key={attempt} assetId={assetId} retry={retry} onError={modelFailed}>
       <Canvas frameloop="demand" dpr={[1,1.5]} resize={{offsetSize:true}} camera={{position:[0,0,6],fov:35}} gl={{alpha:true,antialias:true}} onCreated={({gl})=>{gl.localClippingEnabled=true;gl.setClearColor(0x000000,0)}}>
         <ambientLight intensity={.7}/><hemisphereLight args={['#eeeeee','#303030',1.5]}/>

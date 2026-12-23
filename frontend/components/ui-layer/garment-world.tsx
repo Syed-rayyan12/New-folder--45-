@@ -75,7 +75,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState('')
   const [storyOpen, setStoryOpen] = useState(false)
-  const [view, setView] = useState<{ side: 'front' | 'back' }>()
+  const [view, setView] = useState<{ side: 'front' | 'back' }>({ side: 'front' })
   const heading = useRef<HTMLHeadingElement>(null)
   const stepContent = useRef<HTMLDivElement>(null)
   const storyTrigger = useRef<HTMLButtonElement>(null)
@@ -187,7 +187,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
     setDraft(previous => ({ audience: previous.audience, garment: previous.garment, style: previous.style, fit: 'Regular', color: 'original' }))
     setStep(0)
     setColorTarget('emblem')
-    setView(undefined)
+    setView({ side: 'front' })
     setNotice('')
     heading.current?.focus()
   }
