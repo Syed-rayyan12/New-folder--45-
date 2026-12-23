@@ -131,13 +131,17 @@ export function Experience() {
         {logoDocked && introComplete && <div className="map-top-controls">
         <div className="map-secondary-controls">
         {webgl&&<div className="map-zoom-controls" role="group" aria-label="Map zoom and reset controls"><button type="button" aria-label="Zoom in" title="Zoom in" onClick={()=>zoomMap('in')}><Plus size={16}/></button><button type="button" aria-label="Zoom out" title="Zoom out" onClick={()=>zoomMap('out')}><Minus size={16}/></button><button type="button" aria-label="Reset map view" title="Reset map view" onClick={()=>zoomMap('reset')}><RotateCcw size={14}/></button></div>}
-        <a className="globe-expand-button" href="/collection">Shop collections</a>
+        <a className="globe-expand-button" href="/collection" onClick={event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          run(() => window.location.assign('/collection'))
+        }}>Shop collections</a>
         {webgl && <button ref={expandTrigger} type="button" className="globe-expand-button" onClick={() => setExpanded(true)} aria-haspopup="dialog"><Maximize2 size={15}/><span>Expand globe</span></button>}
         <CustomerMenu inline onHome />
         </div></div>}
       </>}
       {stage === 'reveal' && emblemReady && <JourneyNarrative origin={from} destination={to} reduced={reducedMotion} onComplete={finishJourney} />}
-      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onBackToCollection={from && to ? enterCollection : () => window.location.assign('/collection')} transition={run} />}
+      {(inWorld || transferring) && <GarmentWorld transitioning={transitioning} onBackToCollection={from && to ? enterCollection : () => run(() => window.location.assign('/collection'))} transition={run} />}
       {onRail && <ClothingRailStage transitioning={transitioning} onContinue={enterStudio} onReturn={returnToGlobe} />}
       {!revealed && !ready && webgl !== false && <div className="scene-loading" role="status">Gathering your universe<span>•••</span></div>}
       {webgl === false && <p className="webgl-notice">3D preview is unavailable on this device. You can still choose your journey coordinates.</p>}

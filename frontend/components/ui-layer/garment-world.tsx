@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ShoppingBag } from 'lucide-react'
 import { DEFAULT_MOCKUPS, GARMENT_COLORS } from '@/lib/mockups'
 import { useJourney } from '@/lib/store'
-import { available, formatPrice, loadCatalog, useCommerce } from '@/lib/commerce-store'
+import { type CartLine, available, formatPrice, loadCatalog, useCommerce } from '@/lib/commerce-store'
 import {
   ADULT_SIZES, AUDIENCES, CHILD_SIZES, FITS, GARMENT_TYPES, PERSONALISED_GARMENTS,
   personalisationColorName, personalisationSchema, type Personalisation,
@@ -62,9 +62,12 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
   onBackToCollection: () => void
   transition: (change: () => void) => void
 }) {
-  const { origin, destination, journeyId, countrySeed, backDesign, frontDesign, includeEmblem, backDesignColor, brandMonogramColor, monogramColor,
+  const { origin, destination, journeyId, countrySeed: journeySeed, backDesign, frontDesign, includeEmblem, backDesignColor, brandMonogramColor, monogramColor,
     setBackDesignColor, setBrandMonogramColor, setMonogramColor, setMockup } = useJourney()
-  const visitId = currentVisitId()
+  const [editing, setEditing] = useState<CartLine>()
+  const saved = editing?.configuration
+  const visitId = saved?.visitId ?? currentVisitId()
+  const countrySeed = saved?.includeEmblem ? saved.emblemSeed : journeySeed
   const shoulderSeed = countrySeed ? -countrySeed : 0
   const [step, setStep] = useState(0)
   const [draft, setDraft] = useState<Partial<Personalisation>>({ fit: 'Regular', color: 'original', ...(previewOnly ? { audience: 'Men', garment: 'T-shirts', style: 'Crew neck' } : {}) })
@@ -87,9 +90,41 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
   const [variant, selectVariant] = useState('')
   const selected = options.find(p => p.id === variant) ?? options[0]
   const initialized = useRef(false)
+  const cartLoaded = useCommerce(state => state.cartLoaded)
+  const cartItems = useCommerce(state => state.cartItems)
+  function editGarment(line: CartLine) {
+    const config = line.configuration
+    if (!config) return
+    initialized.current = true
+    setEditing(line)
+    selectVariant(line.productId)
+    setDraft(config)
+    useJourney.setState({
+      includeEmblem: config.includeEmblem, backDesign: config.backDesign,
+      frontDesign: config.frontDesign ?? (config.backDesign === 'monogram' ? 'prvlg' : 'monogram'),
+      monogramColor: config.emblemColor, backDesignColor: config.logoColor, brandMonogramColor: config.monogramColor,
+    })
+    setStep(0)
+    setColorTarget('emblem')
+    setView({ side: 'front' })
+    setNotice('')
+    heading.current?.focus()
+  }
   useEffect(() => {
     if (initialized.current || previewOnly) return
     const params = new URLSearchParams(window.location.search)
+    const editKey = params.get('edit')
+    if (editKey) {
+      if (!cartLoaded) return
+      const line = cartItems.find(item => item.lineKey === editKey && item.configuration)
+      params.delete('edit')
+      history.replaceState(history.state, '', location.pathname + '?' + params)
+      if (line) {
+        editGarment(line)
+        return
+      }
+      useCommerce.setState({ drawerOpen: true, cartError: 'This garment is no longer in your cart.' })
+    }
     const product = custom.find(p => p.id === params.get('custom')) ?? custom.find(p => p.garment === 'T-shirts') ?? custom[0]
     const garment = GARMENT_TYPES.find(type => type === product?.garment)
     if (!product || !garment) return
@@ -98,7 +133,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
     initialized.current = true
     selectVariant(product.id)
     setDraft(previous => ({ ...previous, audience, garment, style: PERSONALISED_GARMENTS[garment].styles[0] }))
-  }, [catalog, previewOnly])
+  }, [catalog, previewOnly, cartItems, cartLoaded])
 
   function chooseAudience(audience: Personalisation['audience']) {
     const nextChoices = custom.filter(product => product.categories.includes(audience))
@@ -139,12 +174,14 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
   useEffect(() => { if (stepContent.current) stepContent.current.scrollTop = 0 }, [step])
 
   const configuration = personalisationSchema.safeParse({
-    ...draft, journeyId: includeEmblem ? journeyId ?? undefined : undefined, visitId: includeEmblem ? visitId ?? undefined : undefined,
+    ...draft, journeyId: includeEmblem ? saved?.journeyId ?? journeyId ?? undefined : undefined, visitId: includeEmblem ? visitId ?? undefined : undefined,
     includeEmblem, frontDesign: backDesign === 'none' ? frontDesign : backDesign === 'prvlg' ? 'monogram' : 'prvlg',
     emblemSeed: countrySeed ?? 0, emblemColor: monogramColor, backDesign, logoColor: backDesignColor, monogramColor: brandMonogramColor,
   })
   const canContinue = [draft.audience, draft.garment && (previewOnly || selected), draft.style && draft.fit, draft.size, draft.color][step]
   const startAnother = () => {
+    setEditing(undefined)
+    if (!journeySeed) useJourney.setState({ includeEmblem: false })
     const { backDesign, frontDesign, backDesignColor, brandMonogramColor, monogramColor } = useJourney.getInitialState()
     useJourney.setState({ backDesign, frontDesign, backDesignColor, brandMonogramColor, monogramColor })
     setDraft(previous => ({ audience: previous.audience, garment: previous.garment, style: previous.style, fit: 'Regular', color: 'original' }))
@@ -173,8 +210,9 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
         throw new Error('The price has changed. Review your selection and try again.')
       }
       const basket = useCommerce.getState()
-      if (!await basket.addPersonalised(configuration.data, quote.productId)) throw new Error(useCommerce.getState().cartError || 'Could not add your garment.')
-      setNotice('Added to basket.')
+      if (!await basket.addPersonalised(configuration.data, quote.productId, editing)) throw new Error(useCommerce.getState().cartError || 'Could not add your garment.')
+      setNotice(editing ? 'Basket updated.' : 'Added to basket.')
+      if (editing) startAnother()
       basket.setDrawerOpen(true)
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not add your garment.')
@@ -189,7 +227,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
   })} />
 
   return <section className="mockup-studio personalisation-studio" aria-label="Personalisation studio">
-    {!previewOnly && <CollectionCart onPersonaliseAnother={startAnother} />}
+    {!previewOnly && <CollectionCart onEdit={editGarment} onPersonaliseAnother={startAnother} />}
     <button type="button" className="personalisation-collection-return" onClick={onBackToCollection}><ArrowLeft size={15} /> Back to Collection</button>
     <div className="personalisation-layout personalisation-layout--editor">
       <div className="personalisation-editor personalisation-live-editor">
@@ -208,7 +246,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
         </div>
         <div className="personalisation-controls personalisation-step-panel">
           <div className="personalisation-product-summary">
-            <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>Step {step + 1} of {STEPS.length} · {STEPS[step]}</h1>
+            <h1 className="personalisation-editor-heading" ref={heading} tabIndex={-1}>{editing && 'Editing - '}Step {step + 1} of {STEPS.length} · {STEPS[step]}</h1>
             <h2>{selected?.name ?? garment.name}</h2>
             {!previewOnly && !custom.length && <p role="status">{loaded ? 'Customisation options could not be loaded.' : 'Loading garment options...'}</p>}
             {selected && <p>{selected.description}</p>}
@@ -250,7 +288,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
                   <button type="button" aria-pressed={frontDesign === 'monogram'} onClick={() => { useJourney.setState({ frontDesign: 'monogram' }); setView({ side: 'front' }) }}>Monogram</button>
                 </div>
               </div>}
-              {(origin && destination || includeEmblem) && <label className="personalisation-emblem-toggle"><input type="checkbox" checked={includeEmblem}
+              {(origin && destination || saved?.includeEmblem || includeEmblem) && <label className="personalisation-emblem-toggle"><input type="checkbox" checked={includeEmblem}
                 onChange={event => { useJourney.setState({ includeEmblem: event.target.checked }); setView({ side: 'front' }) }} /> Include heritage emblem</label>}
               {includeEmblem && <p role="status">{countrySeed ? (draft.garment === 'Bottoms' ? 'Left leg' : 'Left arm') + ' · Heritage emblem #' + countrySeed : 'No emblem is assigned to this origin. You can continue without an emblem.'}</p>}
               <Options<keyof typeof TARGETS> label="Artwork colour" options={['emblem', 'logo', 'monogram']} names={TARGETS} value={colorTarget} onChange={chooseArtwork} />
@@ -269,13 +307,14 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
               <div className="personalisation-buy">
                 {previewOnly ? <strong>Personalisation preview</strong> : <>
                   <strong>{selected && available(selected) ? formatPrice(selected.priceCents) : 'Unavailable'}</strong>
-                  <button type="button" disabled={adding || !configuration.success || !available(selected) || (includeEmblem && !countrySeed)} className="personalisation-basket-action" aria-label="Add to basket" onClick={addToBasket}><ShoppingBag size={18} aria-hidden="true" /> {adding ? 'Adding...' : 'Add to basket'}</button>
+                  <button type="button" disabled={adding || !configuration.success || !available(selected) || (includeEmblem && !countrySeed)} className="personalisation-basket-action" onClick={addToBasket}><ShoppingBag size={18} aria-hidden="true" /> {adding ? 'Saving...' : editing ? 'Update basket' : 'Add to basket'}</button>
                 </>}
               </div>
               {!previewOnly && !draft.size && <p>Select a size to add your garment to the basket.</p>}
               <p role="status">{notice}</p>
             </>}
             <div className="personalisation-actions">
+              {editing && <button type="button" disabled={adding} onClick={() => { startAnother(); useCommerce.getState().setDrawerOpen(true) }}>Cancel edit</button>}
               {step > 0 && <button type="button" onClick={() => setStep(step - 1)}><ArrowLeft size={16} /> Back</button>}
               {step < STEPS.length - 1 && <button type="button" className="collection-primary" disabled={!canContinue} onClick={() => setStep(step + 1)}>Next <ArrowRight size={16} /></button>}
               {step === STEPS.length - 1 &&

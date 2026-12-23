@@ -76,11 +76,11 @@ export const COLLECTION_PRODUCTS: CollectionProduct[] = [
 ];
 
 export const COLLECTION_CATEGORIES = {
-  "T-shirts": ["bone-tee", "cc-graphic", "oversized-ochre"],
-  "Oxford shirts": ["oxford-sky"],
-  Cardigans: ["cardigan-olive"],
   Hoodies: ["hoodie-heather"],
+  Shirts: ["oxford-sky"],
   Sweatshirts: ["sweat-lilac"],
+  "T-shirts": ["bone-tee", "cc-graphic", "oversized-ochre"],
+  Cardigans: ["cardigan-olive"],
   Polos: ["polo-forest"],
   Henleys: ["henley-brick"],
   "Long sleeves": ["breton"],

@@ -558,7 +558,7 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
         const locked=availableIndex!==undefined&&i!==availableIndex;
         const mask=item.image?`url("${item.image}")`:silhouetteMask(kind,"front"),photoBox=hanger==="none"?"inset-0":"inset-x-0 bottom-0 top-[8%]";
         return <button key={item.id} ref={node=>{slots.current[i]=node}} type="button" data-garment={i} data-front={turned||undefined} tabIndex={availableIndex!==undefined||i===(active??focusIndex)?0:-1} aria-label={locked ? item.name + " (locked)" : item.name} aria-describedby={`${uid}-caption`} aria-pressed={turned} aria-haspopup="dialog" className="absolute left-0 cursor-pointer rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" style={{top:railY-HOOK_TOP/VB_H*h,width:boxW,height:h,zIndex:turned?30:10+i,visibility:lifted===i?"hidden":undefined,transform:`translate3d(${((sim.current.x[i]??0)-boxW/2).toFixed(2)}px,0,0)`}} onFocus={()=>{setFocusIndex(i);if(pointer.current.id<0){stop();choose(i)}}} onClick={event=>{if(event.detail===0)open(i)}}>
-          <span ref={node=>{swings.current[i]=node}} className="absolute inset-0" style={{transformOrigin:`50% ${HOOK_TOP/VB_H*100}%`,filter:locked?"grayscale(1) brightness(.14) drop-shadow(0 10px 12px #000e)":undefined}}>
+          <span ref={node=>{swings.current[i]=node}} className="absolute inset-0" style={{transformOrigin:`50% ${HOOK_TOP/VB_H*100}%`,filter:locked?"grayscale(.3) brightness(.62) drop-shadow(0 8px 10px #0008)":undefined}}>
             <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{filter:`blur(${Math.max(3,h*.022).toFixed(1)}px)`}}><span ref={node=>{shadows.current[i]=node}} className={`absolute block bg-black opacity-[0.16] dark:opacity-60 ${item.image?photoBox:"inset-0"}`} style={{WebkitMask:`${mask} top center / contain no-repeat`,mask:`${mask} top center / contain no-repeat`}}/></span>
             {(item.sideImage||!item.image)&&<span ref={node=>{sides.current[i]=node}} data-face="side" className="absolute inset-0" style={{transform:`perspective(${PERSPECTIVE}px) rotateY(0deg)`}}><SideHanger uid={uid} material={hanger}/>{item.sideImage?<Photo src={item.sideImage} alt="" full={hanger==="none"}/>:<SideArt uid={uid} kind={kind} color={color} trim={trim}/>}</span>}
             <span ref={node=>{turns.current[i]=node}} data-turn className="absolute inset-0 rounded-lg [transform-style:preserve-3d]" style={{transform:`perspective(${PERSPECTIVE}px) rotateY(${REST}deg)`,opacity:item.image&&!item.sideImage?1:0}}>
@@ -585,7 +585,7 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
   </section>;
 }
 
-type ProductCategory = { name: string; products: RailGarment[]; locked?: boolean };
+type ProductCategory = { name: string; products: RailGarment[] };
 
 function CategoryCarousel({ id, categories, reduced, onChoose }: {
   id: string;
@@ -746,7 +746,7 @@ function CategoryCarousel({ id, categories, reduced, onChoose }: {
             </span>
             <span className="grid gap-2 p-3">
               <span className="text-sm font-medium">{option.name}</span>
-              <span className="flex items-center justify-between gap-1 text-xs text-muted-foreground">{option.locked ? "Coming soon" : "Explore"} <ArrowDownRight aria-hidden="true" className="size-4 shrink-0 group-hover:text-ring" /></span>
+              <span className="flex items-center justify-between gap-1 text-xs text-muted-foreground">Explore <ArrowDownRight aria-hidden="true" className="size-4 shrink-0 group-hover:text-ring" /></span>
             </span>
           </button>;
         })}
@@ -794,7 +794,7 @@ function Detail({uid,items,purchasableIds,productCategories,index,initialSide,de
   const item = items.find(product => product.id === selected) ?? items[index];
   const categories = Object.entries(productCategories ?? {}).flatMap(([name, ids]) => {
     const products = ids.flatMap(id => items.filter(product => product.id === id));
-    return products.length ? [{ name, products, locked: Boolean(purchasableIds && !products.some(product => purchasableIds.includes(product.id))) }] : [];
+    return products.length ? [{ name, products }] : [];
   });
   const angle=React.useRef({value:initialSide==="back"?180:0,target:initialSide==="back"?180:0,velocity:0,raf:0,last:0,dragging:false,startX:0,startAngle:0});
   const closing=React.useRef(false), exitAnimation=React.useRef<Animation|null>(null);
@@ -905,7 +905,10 @@ function Detail({uid,items,purchasableIds,productCategories,index,initialSide,de
     </div>
     {categories.length>0&&<section aria-labelledby={`${uid}-categories`} className={`grid min-w-0 gap-5 py-6 transition-opacity duration-300 motion-reduce:transition-none ${shown?"opacity-100":"opacity-0"}`}>
       <CategoryCarousel id={`${uid}-categories`} categories={categories} reduced={reduced} onChoose={({ products }) => {
-        selectProduct(products.find(product => purchasableIds?.includes(product.id)) ?? products.find(product => product.image) ?? products[0]);
+        const current = products.findIndex(product => product.id === selected);
+        selectProduct(current < 0
+          ? products.find(product => purchasableIds?.includes(product.id)) ?? products[0]
+          : products[(current + 1) % products.length]);
         productHeading.current?.focus();
       }} />
     </section>}

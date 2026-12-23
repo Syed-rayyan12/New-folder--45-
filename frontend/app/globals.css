@@ -824,7 +824,7 @@ dialog[data-admin-record] input,dialog[data-admin-record] select,dialog[data-adm
 @media(max-width:640px){.order-detail-groups{grid-template-columns:1fr}.order-info-grid{gap:10px}.order-history-item-heading{grid-template-columns:48px minmax(0,1fr) auto;gap:9px}.order-history-item-heading img,.order-item-placeholder{width:48px;height:56px}.order-configuration-body{flex-direction:column}.order-detail-group{padding:12px}}
 
 .client-profile-dialog.client-simple input[type=checkbox]{appearance:auto;width:18px;height:18px;min-width:18px;padding:0;margin:0;accent-color:#67f163;cursor:pointer}
-.client-profile-dialog.client-simple label.client-consent{align-items:center;cursor:pointer}
+.client-profile-dialog.client-simple label.client-consent{display:flex;flex-direction:row;gap:10px;align-items:center;cursor:pointer}
 .customer-home-link{display:inline-flex;align-items:center;gap:12px;padding:10px 16px;border:1px solid #caff9b;border-radius:7px;color:#caff9b;font-size:15px;font-weight:700;letter-spacing:2px}
 .customer-home-link:hover,.customer-home-link:focus-visible{background:#caff9b;color:#07100d}
 .customer-password-field{position:relative;display:block}

@@ -5,7 +5,7 @@ import { requireCustomer } from '@/components/auth/customer-menu'
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
-import { formatPrice, MAX_CART_QUANTITY, useCommerce } from "@/lib/commerce-store";
+import { type CartLine, formatPrice, MAX_CART_QUANTITY, useCommerce } from "@/lib/commerce-store";
 import { personalisationColorName, PERSONALISED_GARMENTS, type Personalisation } from "@/lib/personalisation";
 import { available, loadCart, loadCatalog } from "@/lib/commerce-store";
 import { EmblemArt } from "../emblem-art";
@@ -92,7 +92,9 @@ export function ProductPurchase({ id, getSource }: { id: string; getSource: () =
   </div>;
 }
 
-function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => void }) {
+type CartProps = { onPersonaliseAnother?: () => void; onEdit?: (line: CartLine) => void };
+
+function CartDrawer({ onPersonaliseAnother, onEdit }: CartProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const { products, categories, quantities, cartItems, cartLoading, cartError, setQuantity, setPersonalisedQuantity, add, setDrawerOpen } = useCommerce();
@@ -149,6 +151,12 @@ function CartDrawer({ onPersonaliseAnother }: { onPersonaliseAnother?: () => voi
             {product.configuration && <PersonalisedDetails configuration={product.configuration} />}
             <div className="collection-line-actions">
               <Quantity label={`quantity for ${product.name}`} value={product.quantity} disabled={cartLoading} max={Math.max(1, Math.min(99, product.available - lines.filter(line => line.productId === product.productId && line.id !== product.id).reduce((sum, line) => sum + line.quantity, 0)))} onChange={value => (product.configuration ? setPersonalisedQuantity : setQuantity)(product.id, value)} />
+              {product.configuration && <button type="button" className="collection-remove" disabled={cartLoading}
+                aria-label={`Edit ${product.name}`} onClick={() => {
+                  setDrawerOpen(false);
+                  if (onEdit) onEdit(product);
+                  else location.assign('/collection?tab=custom&edit=' + encodeURIComponent(product.lineKey));
+                }}>Edit</button>}
               <button type="button" className="collection-remove" aria-label={`Remove ${product.name}`} disabled={cartLoading} onClick={() => (product.configuration ? setPersonalisedQuantity : setQuantity)(product.id, 0)}>Remove</button>
             </div>
           </div>
@@ -204,7 +212,7 @@ export function CartButton() {
   </button>;
 }
 
-export function CollectionCart({ onPersonaliseAnother }: { onPersonaliseAnother?: () => void } = {}) {
+export function CollectionCart({ onPersonaliseAnother, onEdit }: CartProps = {}) {
   const drawerOpen = useCommerce(state => state.drawerOpen);
   const setDrawerOpen = useCommerce(state => state.setDrawerOpen);
   const [failed,fail] = useState(false);
@@ -225,6 +233,6 @@ export function CollectionCart({ onPersonaliseAnother }: { onPersonaliseAnother?
   return <>
     {failed && <button style={{position:"fixed",top:90,right:25,zIndex:99}} onClick={refresh}>Retry loading store</button>}
     <CartButton />
-    {drawerOpen && <CartDrawer onPersonaliseAnother={onPersonaliseAnother} />}
+    {drawerOpen && <CartDrawer onEdit={onEdit} onPersonaliseAnother={onPersonaliseAnother} />}
   </>;
 }

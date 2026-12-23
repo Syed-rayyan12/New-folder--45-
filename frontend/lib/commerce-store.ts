@@ -33,6 +33,7 @@ export async function loadCatalog() {
 }
 
 export type CartLine = {
+  lineKey: string;
   id: string; productId: string; name: string; quantity: number; priceCents: number;
   image?: string; available: number; configuration?: Personalisation;
 };
@@ -45,13 +46,14 @@ type Commerce = {
   quantities: Record<string, number>;
   personalised: Record<string, PersonalisedLine>;
   cartItems: CartLine[];
+  cartLoaded: boolean;
   cartLoading: boolean;
   cartError: string;
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
   add: (id: string, quantity: number) => Promise<number>;
   setQuantity: (id: string, quantity: number) => Promise<void>;
-  addPersonalised: (configuration: Personalisation, productId: string) => Promise<boolean>;
+  addPersonalised: (configuration: Personalisation, productId: string, original?: CartLine) => Promise<boolean>;
   setPersonalisedQuantity: (id: string, quantity: number) => Promise<void>;
 };
 
@@ -71,7 +73,7 @@ function applyCart(data: { items: Array<Omit<CartLine, 'id'>> }) {
     personalised[id] = { productId: item.productId, configuration: configuration.data, quantity: item.quantity };
     cartItems.push({ ...item, id, configuration: configuration.data });
   }
-  useCommerce.setState({ quantities, personalised, cartItems, cartError: '' });
+  useCommerce.setState({ quantities, personalised, cartItems, cartLoaded: true, cartError: '' });
 }
 
 let pending: Promise<unknown> = Promise.resolve();
@@ -97,13 +99,13 @@ export function loadCart() {
   });
 }
 
-async function updateCart(method: 'POST' | 'PATCH', productId: string, quantity: number, configuration?: Personalisation) {
+async function updateCart(method: 'POST' | 'PATCH', productId: string, quantity: number, configuration?: Personalisation, replaceKey?: string) {
   return enqueue(async () => {
     useCommerce.setState({ cartLoading: true, cartError: '' });
     try {
       const response = await fetch('/api/cart', {
         method, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, quantity, configuration }),
+        body: JSON.stringify({ productId, quantity, configuration, replaceKey }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -123,7 +125,7 @@ async function updateCart(method: 'POST' | 'PATCH', productId: string, quantity:
 
 export const useCommerce = create<Commerce>()((set, get) => ({
   products: [], catalog: [], loaded: false, categories: COLLECTION_CATEGORIES,
-  quantities: {}, personalised: {}, cartItems: [], cartLoading: false, cartError: '', drawerOpen: false,
+  quantities: {}, personalised: {}, cartItems: [], cartLoaded: false, cartLoading: false, cartError: '', drawerOpen: false,
   setDrawerOpen: drawerOpen => set({ drawerOpen }),
   add: async (id, quantity) => {
     if (!Number.isSafeInteger(quantity) || quantity < 1) return 0;
@@ -132,9 +134,9 @@ export const useCommerce = create<Commerce>()((set, get) => ({
   setQuantity: async (id, quantity) => {
     await updateCart('PATCH', id, quantity);
   },
-  addPersonalised: async (configuration, productId) => {
+  addPersonalised: async (configuration, productId, original) => {
     const parsed = personalisationSchema.safeParse(configuration);
-    return parsed.success ? updateCart('POST', productId, 1, parsed.data) : false;
+    return parsed.success ? updateCart(original ? 'PATCH' : 'POST', productId, original?.quantity ?? 1, parsed.data, original?.lineKey) : false;
   },
   setPersonalisedQuantity: async (id, quantity) => {
     const line = get().personalised[id];

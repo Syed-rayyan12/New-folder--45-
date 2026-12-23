@@ -10,6 +10,7 @@ export const cartInput = z.object({
   productId: z.string().min(1).max(80),
   quantity: z.int().min(0).max(99),
   configuration: personalisationSchema.optional(),
+  replaceKey: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 })
 
 type CartInput = z.infer<typeof cartInput>
@@ -34,7 +35,7 @@ export async function readCart(client: Client, userId: string) {
     const template = custom ? templates.find(template => template.id === item.productId) : undefined
     const available = template ? 99 : product?.published && !product.previewOnly && product.collection === 'DARK_SEED' ? Math.min(99, product.stock) : 0
     return {
-      productId: item.productId, configuration: item.configuration, quantity: item.quantity,
+      lineKey: item.key, productId: item.productId, configuration: item.configuration, quantity: item.quantity,
       name: template?.name ?? product?.name ?? item.name,
       priceCents: template?.priceCents ?? product?.priceCents ?? item.priceCents,
       image: product?.image, available,
@@ -48,8 +49,18 @@ export async function changeCart(userId: string, input: CartInput, add: boolean)
     await lockCart(tx, userId)
     const key = itemKey(input.productId, input.configuration)
     const where = { userId_key: { userId, key } }
+    let quantity = input.quantity
+    if (input.replaceKey) {
+      if (add || !input.configuration || !quantity) throw new HttpError(400, 'Invalid garment edit.')
+      const original = await tx.cartItem.findUnique({ where: { userId_key: { userId, key: input.replaceKey } } })
+      if (!original?.configuration || original.quantity !== quantity) {
+        throw new HttpError(409, 'Your cart changed. Reopen the cart to edit this garment.')
+      }
+      // The transaction restores the original if pricing or stock validation fails.
+      await tx.cartItem.delete({ where: { userId_key: { userId, key: input.replaceKey } } })
+    }
     const existing = await tx.cartItem.findUnique({ where })
-    const quantity = add ? (existing?.quantity ?? 0) + input.quantity : input.quantity
+    if (add || input.replaceKey) quantity += existing?.quantity ?? 0
     if (add && !input.quantity) throw new HttpError(400, 'Choose a positive quantity.')
     if (!quantity) {
       await tx.cartItem.deleteMany({ where: { userId, key } })
