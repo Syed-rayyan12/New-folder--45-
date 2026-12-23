@@ -35,8 +35,8 @@ export function JourneyNarrative({ origin, destination, reduced, onComplete }: {
 }
 
 export type JourneySplashDetails = {
-  origin: string
-  destination: string
+  origin?: string
+  destination?: string
   seed: number
 }
 
@@ -55,8 +55,8 @@ export const JourneySplash = memo(function JourneySplash({ origin, destination, 
         </g>
       </svg>
     </div>
-    <div className={styles.route}>
+    {origin && destination && <div className={styles.route}>
       <span>{origin}</span><ArrowRight aria-hidden="true" /><span>{destination}</span>
-    </div>
+    </div>}
   </div>
 })

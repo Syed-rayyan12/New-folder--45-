@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useJourney } from '@/lib/store'
 import { createPortal } from 'react-dom'
 import { JourneySplash, type JourneySplashDetails } from './journey-reveal'
 import styles from '@/styles/ui-layer/page-transitions.module.css'
@@ -13,7 +14,11 @@ function CornerBloom({ journey, onCovered, onComplete }: {
   onComplete: () => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
-  const holdDuration = journey ? 950 : 220
+  const [splash] = useState(() => {
+    const { countrySeed } = useJourney.getState()
+    return journey ?? { seed: countrySeed ? -countrySeed : -1 }
+  })
+  const holdDuration = 950
   const callbacks = useRef({ onCovered, onComplete })
   useLayoutEffect(() => {
     callbacks.current = { onCovered, onComplete }
@@ -61,7 +66,7 @@ function CornerBloom({ journey, onCovered, onComplete }: {
 
   return createPortal(<div className={styles.overlay} aria-hidden="true">
     <div ref={layer} className={styles.panel}>
-      {journey && <JourneySplash {...journey} />}
+      <JourneySplash {...splash} />
     </div>
   </div>, document.body)
 }
