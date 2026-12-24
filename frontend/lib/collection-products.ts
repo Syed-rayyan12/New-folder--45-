@@ -85,3 +85,41 @@ export const COLLECTION_CATEGORIES = {
   Henleys: ["henley-brick"],
   "Long sleeves": ["breton"],
 };
+
+type PublishedProduct = CollectionProduct & {
+  sku: string; stock: number; previewOnly: boolean; categories: string[]
+}
+
+export function buildCollectionRail(products: PublishedProduct[]) {
+  const featured = products.find(p => !p.previewOnly && p.sku === 'DS-LILAC-CREW')
+    ?? products.find(p => !p.previewOnly && p.stock > 0)
+    ?? products.find(p => !p.previewOnly)
+  const ordered = featured ? [featured, ...products.filter(p => p !== featured)] : products
+  const placeholders = COLLECTION_PRODUCTS.filter(item =>
+    !products.some(product => product.id === item.id || product.image === item.image)
+  )
+  const count = Math.max(products.length, Math.min(COLLECTION_PRODUCTS.length, products.length + placeholders.length))
+  const center = Math.floor(count / 2)
+  // Fill the centre first, then alternate left and right without limiting the catalogue.
+  const items = new Array<CollectionProduct>(count)
+  ordered.forEach((item, i) => {
+    const offset = i % 2 ? -(i + 1) / 2 : i / 2
+    items[center + offset] = { ...item, locked: item.previewOnly }
+  })
+  let next = 0
+  for (let i = 0; i < count; i++) {
+    if (!items[i]) items[i] = { ...placeholders[next++], locked: true }
+  }
+  const detailItems = [...items, ...placeholders.slice(next)]
+  const categories: Record<string, string[]> = {}
+  for (const product of ordered) {
+    for (const category of product.categories) (categories[category] ??= []).push(product.id)
+  }
+  for (const [name, ids] of Object.entries(COLLECTION_CATEGORIES)) {
+    categories[name] = ids.map(id => {
+      const original = COLLECTION_PRODUCTS.find(item => item.id === id)
+      return products.find(p => p.id === id || p.image === original?.image)?.id ?? id
+    })
+  }
+  return { items, detailItems, center, categories }
+}

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import ClothingRailHero from "@/components/ui/product-rail-gallery";
 import { useCommerce } from "@/lib/commerce-store";
 import { CartButton, CollectionCart, ProductPurchase } from "./collection-cart";
-import { COLLECTION_CATEGORIES, COLLECTION_PRODUCTS } from '@/lib/collection-products'
+import { buildCollectionRail } from '@/lib/collection-products'
 import { DEFAULT_MOCKUPS } from "@/lib/mockups";
 import { useJourney } from "@/lib/store";
 import { GlobeReturn } from "./globe-return";
@@ -14,26 +14,7 @@ import { preloadGarmentPreview } from "./garment-preview";
 /** The collection interlude: completed emblem → interactive rail → mockups. */
 export function ClothingRailStage({ onContinue, onReturn, transitioning }: { onContinue: () => void; onReturn: () => void; transitioning: boolean }) {
   const products = useCommerce(state => state.products);
-  const mockups = new Map(COLLECTION_PRODUCTS.map(item => [
-    item.id, products.find(product => product.id === item.id || product.image === item.image) ?? item,
-  ]));
-  const items = [...mockups.values()];
-  items.push(...products.filter(product => !items.some(item => item.id === product.id)));
-  const center = COLLECTION_PRODUCTS.findIndex(item => item.id === "sweat-lilac");
-  const featured = products.find(product => product.sku === "DS-LILAC-CREW")
-    ?? products.find(product => !product.previewOnly && product.stock > 0);
-  if (featured) {
-    const index = items.findIndex(item => item.id === featured.id);
-    [items[center], items[index]] = [items[index], items[center]];
-  }
-  const categories = {
-    ...Object.fromEntries(Object.entries(COLLECTION_CATEGORIES).map(([name, ids]) => [
-      name, ids.map(id => mockups.get(id)?.id ?? id),
-    ])),
-    ...Object.fromEntries(['Men', 'Women', 'Children'].map(name => [
-      name, products.filter(product => product.categories.some(category => category === name)).map(product => product.id),
-    ])),
-  };
+  const { items, center, detailItems, categories } = useMemo(() => buildCollectionRail(products), [products]);
   const purchasableIds = products.filter(product => !product.previewOnly).map(product => product.id);
   const selectedId=useJourney(s=>s.mockupId);
   const asset=DEFAULT_MOCKUPS.find(item=>item.id===selectedId)??DEFAULT_MOCKUPS[0];
@@ -58,17 +39,17 @@ export function ClothingRailStage({ onContinue, onReturn, transitioning }: { onC
     <CollectionCart />
     <GlobeReturn onReturn={onReturn} />
     <ClothingRailHero
-      key={items[center].id}
-      items={items.slice(0, COLLECTION_PRODUCTS.length)}
-      detailItems={items}
+      key={JSON.stringify(items.map(item => item.id))}
+      items={items}
+      detailItems={detailItems}
       purchasableIds={purchasableIds}
-      availableIndex={center}
+      initialIndex={center}
       centerFaceControls
       productCategories={categories}
       entrancePending={transitioning}
       slideInDetails
       detailAction={<CartButton />}
-      renderPurchase={(item, getSource) => purchasableIds.includes(item.id) ? <ProductPurchase key={item.id} id={item.id} getSource={getSource} /> : null}
+      renderPurchase={(item, getSource) => purchasableIds.includes(item.id) ? <ProductPurchase key={item.id} id={item.id} getSource={getSource} /> : products.some(p => p.id === item.id && p.previewOnly) ? <p className="rail-locked-preview">Coming soon</p> : null}
       hanger="none"
       eyebrow="DARK SEED · READY TO WEAR"
       heading="Dark Seed"

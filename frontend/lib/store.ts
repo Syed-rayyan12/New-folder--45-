@@ -180,7 +180,7 @@ export const useJourney = create<JourneyState>((set, get) => ({
     const current = get()
     const creating = stage === 'reveal' && current.stage !== 'reveal'
     const emblemSeed = creating ? current.countrySeed ?? 0 : current.emblemSeed
-    set({ stage, hovered: null, ...(creating ? { emblemSeed, emblemGeneration:current.emblemGeneration+1, emblemReady: false, garmentIndex: 0, worldSection: 'Collection' as const } : {}) })
+    set({ stage, hovered: null, ...(creating ? { emblemSeed, includeEmblem: Boolean(emblemSeed), emblemGeneration:current.emblemGeneration+1, emblemReady: false, garmentIndex: 0, worldSection: 'Collection' as const } : {}) })
   },
   selectLocation: (id) => {
     const s = get()

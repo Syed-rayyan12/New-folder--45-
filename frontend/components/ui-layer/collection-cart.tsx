@@ -225,9 +225,10 @@ export function CollectionCart({ onPersonaliseAnother, onEdit }: CartProps = {})
     if (new URLSearchParams(location.search).get("cart") === "open") setDrawerOpen(true);
     void loadCart();
     const refreshCart = () => { void loadCart(); };
+    window.addEventListener("focus", refresh);
     window.addEventListener("focus", refreshCart);
     window.addEventListener("prvlg-auth", refreshCart);
-    return () => { window.removeEventListener("focus", refreshCart); window.removeEventListener("prvlg-auth", refreshCart); setDrawerOpen(false); };
+    return () => { window.removeEventListener("focus", refresh); window.removeEventListener("focus", refreshCart); window.removeEventListener("prvlg-auth", refreshCart); setDrawerOpen(false); };
   }, [setDrawerOpen]);
 
   return <>

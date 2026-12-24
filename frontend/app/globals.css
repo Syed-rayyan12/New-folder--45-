@@ -834,7 +834,10 @@ dialog[data-admin-record] input,dialog[data-admin-record] select,dialog[data-adm
 .customer-password-settings{margin-top:20px}
 .customer-password-settings h2{font-size:20px;font-weight:600}
 
-.personalisation-live-editor{grid-template-columns:minmax(0,1fr) minmax(340px,430px);gap:24px}
+@media(min-width:741px){
+  .personalisation-layout--editor{width:min(100% - 48px,1480px)}
+}
+.personalisation-live-editor{grid-template-columns:minmax(0,1fr) clamp(360px,40%,580px);gap:24px}
 .personalisation-live-preview{position:sticky;top:20px;align-self:start;min-width:0;border:1px solid var(--studio-line);border-radius:18px;background:radial-gradient(ellipse at center,#27352b88,#0a100ce8 72%);overflow:hidden}
 .personalisation-live-preview .personalisation-preview{height:clamp(250px,calc(100svh - 210px),720px)}
 .personalisation-preview-toolbar{display:grid;justify-items:center;gap:10px;padding:12px;border-top:1px solid var(--studio-line)}
@@ -859,7 +862,7 @@ dialog[data-admin-record] input,dialog[data-admin-record] select,dialog[data-adm
 }
 
 .personalisation-step-panel{gap:16px}
-.personalisation-step-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0 0;padding:0;list-style:none}
+.personalisation-step-progress{display:grid;grid-template-columns:repeat(6,minmax(max-content,1fr));gap:4px;margin:12px 0 0;padding:0;list-style:none}
 .personalisation-step-progress li{border-top:2px solid var(--studio-line);padding-top:7px;color:var(--studio-muted);font-size:9px;text-align:center}
 .personalisation-step-progress li[data-complete]{border-color:#87a879;color:#c5dbba}
 .personalisation-step-progress li[aria-current=step]{border-color:var(--studio-accent);color:var(--studio-accent)}
@@ -869,7 +872,7 @@ dialog[data-admin-record] input,dialog[data-admin-record] select,dialog[data-adm
 .personalisation-step-panel .personalisation-actions .collection-primary{padding-inline:20px}
 @media(max-width:740px){
   .personalisation-step-content{max-height:none;overflow:visible}
-  .personalisation-step-progress li{font-size:9px}
+  .personalisation-step-progress{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:8px}
 }
 .personalisation-step-panel .personalisation-actions button.collection-primary{border-color:var(--studio-accent);background:var(--studio-accent);color:#17220e}
 .personalisation-step-panel .personalisation-actions button.collection-primary:disabled{border-color:var(--studio-line);background:#19201a;color:#9da499}

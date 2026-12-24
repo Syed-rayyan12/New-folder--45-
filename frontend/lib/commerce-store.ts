@@ -25,7 +25,7 @@ export async function loadCatalog() {
     ...template, image: PERSONALISED_GARMENTS[template.garment as Personalisation["garment"]]?.asset?.src ?? "",
   }))];
   const ready = catalog.filter(p=>p.collection==="DARK_SEED").map(p=>({
-    ...products.find(item=>item.id===p.id || item.image===p.image), ...p, tag:formatPrice(p.priceCents)
+    ...products.find(item=>item.image===p.image), ...p, tag:formatPrice(p.priceCents)
   }));
   const groups = Object.fromEntries(AUDIENCES.map(category=>[category,ready.filter(p=>p.categories.includes(category)).map(p=>p.id)]));
   useCommerce.setState({products:ready, catalog, loaded:true,

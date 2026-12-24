@@ -56,13 +56,13 @@ function bakedPrint(studio: Object3D, name: string) {
 }
 
 /** The supplied garment geometry, normalized for the mockup studio. */
-export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:MockupAsset;color:string;seed:number;replay:number;active:boolean;onBounds?:(size:[number,number,number])=>void}) {
+export function ObjGarment({asset,color,seed,replay,active,showEmblem=true,onBounds}:{asset:MockupAsset;color:string;seed:number;replay:number;active:boolean;showEmblem?:boolean;onBounds?:(size:[number,number,number])=>void}) {
   const { scene: source }=useLoader(GLTFLoader,asset.modelSrc!)
   const reduced=useJourney(s=>s.reducedMotion)
   const monogramColor=useJourney(s=>s.monogramColor)
   const backDesign=useJourney(s=>s.backDesign)
   const frontDesign=useJourney(s=>s.frontDesign)
-  const includeEmblem=useJourney(s=>s.includeEmblem)
+  const includeEmblem=useJourney(s=>showEmblem && s.includeEmblem)
   const backDesignColor=useJourney(s=>s.backDesignColor)
   const brandMonogramColor=useJourney(s=>s.brandMonogramColor)
   const monogramArtwork=useLoader(TextureLoader,'/images/monogram-globe.png')
@@ -123,7 +123,7 @@ export function ObjGarment({asset,color,seed,replay,active,onBounds}:{asset:Mock
     invalidate()
   },[replay,active,reduced,clip,invalidate])
   useFrame((_,delta)=>{
-    if(active&&!reduced){
+    if(includeEmblem&&active&&!reduced){
       pulseTime.current+=Math.min(delta,.1)
       const pulse=(Math.sin(pulseTime.current*Math.PI/1.6)+1)/2
       if(glowMaterial.current)glowMaterial.current.opacity=.18+pulse*.08

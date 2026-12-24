@@ -234,7 +234,7 @@ export function GarmentWorld({ transitioning, onBackToCollection, transition, pr
         <div className="personalisation-live-preview">
           <div className="personalisation-preview">
             <GarmentPreview key={garment.asset.id} asset={garment.asset} color={draft.color ?? 'original'} seed={shoulderSeed} replay={0}
-              view={view} relaxed={draft.fit === 'Relaxed'} />
+              showEmblem={Boolean(countrySeed)} view={view} relaxed={draft.fit === 'Relaxed'} />
           </div>
           <div className="personalisation-preview-toolbar">
             <div role="group" aria-label="Garment view">

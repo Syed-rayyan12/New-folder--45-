@@ -16,6 +16,7 @@ export interface RailGarment {
   image?: string;
   backImage?: string;
   sideImage?: string;
+  locked?: boolean;
   tag?: string;
   details?: string[];
 }
@@ -26,7 +27,7 @@ export interface ClothingRailHeroProps extends React.ComponentProps<"section"> {
   detailItems?: RailGarment[];
   purchasableIds?: string[];
   productCategories?: Record<string, string[]>;
-  availableIndex?: number;
+  initialIndex?: number;
   centerFaceControls?: boolean;
   entrancePending?: boolean;
   slideInDetails?: boolean;
@@ -317,7 +318,7 @@ function footprint(h:number,angle:number,sideW=.4) {
   return h*ASPECT*(sideW+(.94-sideW)*ease);
 }
 
-export function ClothingRailHero({items,detailItems,purchasableIds,productCategories,eyebrow,heading,caption,action,autoplay=false,interval=2600,hanger="wood",labels=DEFAULT_LABELS,availableIndex,centerFaceControls,entrancePending,slideInDetails,detailAction,renderPurchase,onOpenChange,onComplete,className,...rest}:ClothingRailHeroProps) {
+export function ClothingRailHero({items,detailItems,purchasableIds,productCategories,eyebrow,heading,caption,action,autoplay=false,interval=2600,hanger="wood",labels=DEFAULT_LABELS,initialIndex,centerFaceControls,entrancePending,slideInDetails,detailAction,renderPurchase,onOpenChange,onComplete,className,...rest}:ClothingRailHeroProps) {
   const uid=React.useId().replace(/[^a-zA-Z0-9_-]/g,""), count=items.length;
   const stageRef=React.useRef<HTMLDivElement|null>(null);
   const slots=React.useRef<(HTMLButtonElement|null)[]>([]);
@@ -326,7 +327,7 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
   const shades=React.useRef<(HTMLSpanElement|null)[]>([]), shadows=React.useRef<(HTMLSpanElement|null)[]>([]), tags=React.useRef<(HTMLSpanElement|null)[]>([]);
   const sim=React.useRef(emptySim());
   const [size,setSize]=React.useState({width:0,h:300,carousel:false});
-  const [active,setActive]=React.useState<number|null>(availableIndex ?? null),[focusIndex,setFocusIndex]=React.useState(availableIndex ?? 0);
+  const [active,setActive]=React.useState<number|null>(initialIndex ?? null),[focusIndex,setFocusIndex]=React.useState(initialIndex ?? 0);
   const [centerFace,setCenterFace]=React.useState<"front"|"back">("front");
   const [openIndex,setOpenIndex]=React.useState<number|null>(null),[reduced,setReduced]=React.useState(false);
   const [playing,setPlaying]=React.useState(autoplay),[lifted,setLifted]=React.useState<number|null>(null);
@@ -448,12 +449,12 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
     const index=returnFocus.current;returnFocus.current=null;slots.current[index]?.focus({preventScroll:true});
   },[openIndex,lifted]);
   const choose=React.useCallback((index:number|null)=>{
-    if(availableIndex!==undefined&&index!==availableIndex)return;
+    if(centerFaceControls && index===null)return;
     const old=live.current.active;if(old===index)return;
     if(index!==null){impulse(index-1,-30);impulse(index+1,30);live.current.carouselIndex=index;}
     if(old!==null&&old!==index){impulse(old-1,14);impulse(old+1,-14);}
     live.current.active=index;setActive(index);
-  },[availableIndex,impulse]);
+  },[centerFaceControls,impulse]);
   const stop=React.useCallback(()=>setPlaying(false),[]);
   React.useEffect(()=>{
     if(!playing||reduced||openIndex!==null||count===0||!size.width)return;
@@ -472,9 +473,9 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
   },[active,count,openIndex,lifted,interval,onComplete]);
   const open=React.useCallback((index:number)=>{
     stop();
-    if(availableIndex===undefined||index===availableIndex)setActive(index);
+    if(!items[index]?.locked)setActive(index);
     setOpenIndex(index);onOpenChange?.(index);
-  },[availableIndex,onOpenChange,stop]);
+  },[items,onOpenChange,stop]);
   const close=React.useCallback(()=>{setOpenIndex(null);onOpenChange?.(null)},[onOpenChange]);
   function nearest(clientX:number,clientY:number){
     const stage=stageRef.current;if(!stage)return null;
@@ -488,7 +489,7 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
     const p=pointer.current,s=sim.current,stage=stageRef.current;
     if(p.id===event.pointerId&&stage){
       const dx=event.clientX-p.x,now=performance.now();
-      if (availableIndex !== undefined && p.index !== availableIndex) {
+      if (items[p.index]?.locked && !live.current.size.carousel) {
         p.moved ||= Math.hypot(dx, event.clientY - p.y) > 6;
         return;
       }
@@ -504,12 +505,12 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
     }
     if(event.pointerType!=="mouse"||live.current.openIndex!==null)return;
     const hit=nearest(event.clientX,event.clientY),current=live.current.active;
-    const hovered = availableIndex !== undefined ? hit : null;
+    const hovered = initialIndex !== undefined ? hit : null;
     if (hovered !== hoveredGarment.current) {
       hoveredGarment.current = hovered;
       if (hovered !== null) impulse(hovered, 65);
     }
-    if ((hovered !== null && hovered !== availableIndex) || live.current.size.carousel) return;
+    if ((hovered !== null && items[hovered]?.locked) || live.current.size.carousel) return;
     if(current!==null&&hit!==current){const box=stage?.getBoundingClientRect(),keep=box?Math.abs(event.clientX-box.left-(s.x[current]??0))<footprint(live.current.size.h,0)/2+14:false;if(keep&&(hit===null||Math.abs(event.clientY-(box?.top??0))<live.current.size.h+40))return;}
     if(hit!==null){stop();choose(hit);}
   };
@@ -531,11 +532,11 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
       for(let i=0;i<live.current.count;i++){s.tx[i]=xs[i]??0;impulse(i,clamp(-p.v*22,-30,30));}kick();return;
     }
     if(cancelled||p.moved||p.index<0)return;stop();
-    const locked = availableIndex !== undefined && p.index !== availableIndex;
+    const locked = items[p.index]?.locked;
     if(!locked&&p.kind!=="mouse"&&live.current.active!==p.index)choose(p.index);else pendingOpen.current=p.index;
   };
   const onKeyDown=(event:React.KeyboardEvent)=>{
-    if(availableIndex!==undefined||!["ArrowRight","ArrowLeft","Home","End"].includes(event.key)||!count)return;
+    if(!["ArrowRight","ArrowLeft","Home","End"].includes(event.key)||!count)return;
     event.preventDefault();stop();const from=active??focusIndex;
     const next=event.key==="Home"?0:event.key==="End"?count-1:clamp(from+(event.key==="ArrowRight"?1:-1),0,count-1);
     setFocusIndex(next);choose(next);slots.current[next]?.focus({preventScroll:true});
@@ -555,9 +556,9 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
       </div>
       {items.map((item,i)=>{
         const kind=item.kind??"tee",color=item.color??"var(--color-muted-foreground)",trim=item.trim??mix(color,-.12),turned=active===i;
-        const locked=availableIndex!==undefined&&i!==availableIndex;
+        const locked=item.locked;
         const mask=item.image?`url("${item.image}")`:silhouetteMask(kind,"front"),photoBox=hanger==="none"?"inset-0":"inset-x-0 bottom-0 top-[8%]";
-        return <button key={item.id} ref={node=>{slots.current[i]=node}} type="button" data-garment={i} data-front={turned||undefined} tabIndex={availableIndex!==undefined||i===(active??focusIndex)?0:-1} aria-label={locked ? item.name + " (locked)" : item.name} aria-describedby={`${uid}-caption`} aria-pressed={turned} aria-haspopup="dialog" className="absolute left-0 cursor-pointer rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" style={{top:railY-HOOK_TOP/VB_H*h,width:boxW,height:h,zIndex:turned?30:10+i,visibility:lifted===i?"hidden":undefined,transform:`translate3d(${((sim.current.x[i]??0)-boxW/2).toFixed(2)}px,0,0)`}} onFocus={()=>{setFocusIndex(i);if(pointer.current.id<0){stop();choose(i)}}} onClick={event=>{if(event.detail===0)open(i)}}>
+        return <button key={item.id} ref={node=>{slots.current[i]=node}} type="button" data-garment={i} data-front={turned||undefined} tabIndex={initialIndex!==undefined||i===(active??focusIndex)?0:-1} aria-label={locked ? item.name + " (locked)" : item.name} aria-describedby={`${uid}-caption`} aria-pressed={turned} aria-haspopup="dialog" className="absolute left-0 cursor-pointer rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring" style={{top:railY-HOOK_TOP/VB_H*h,width:boxW,height:h,zIndex:turned?30:10+i,visibility:lifted===i?"hidden":undefined,transform:`translate3d(${((sim.current.x[i]??0)-boxW/2).toFixed(2)}px,0,0)`}} onFocus={()=>{setFocusIndex(i);if(pointer.current.id<0){stop();choose(i)}}} onClick={event=>{if(event.detail===0)open(i)}}>
           <span ref={node=>{swings.current[i]=node}} className="absolute inset-0" style={{transformOrigin:`50% ${HOOK_TOP/VB_H*100}%`,filter:locked?"grayscale(.3) brightness(.62) drop-shadow(0 8px 10px #0008)":undefined}}>
             <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{filter:`blur(${Math.max(3,h*.022).toFixed(1)}px)`}}><span ref={node=>{shadows.current[i]=node}} className={`absolute block bg-black opacity-[0.16] dark:opacity-60 ${item.image?photoBox:"inset-0"}`} style={{WebkitMask:`${mask} top center / contain no-repeat`,mask:`${mask} top center / contain no-repeat`}}/></span>
             {(item.sideImage||!item.image)&&<span ref={node=>{sides.current[i]=node}} data-face="side" className="absolute inset-0" style={{transform:`perspective(${PERSPECTIVE}px) rotateY(0deg)`}}><SideHanger uid={uid} material={hanger}/>{item.sideImage?<Photo src={item.sideImage} alt="" full={hanger==="none"}/>:<SideArt uid={uid} kind={kind} color={color} trim={trim}/>}</span>}
@@ -576,12 +577,12 @@ export function ClothingRailHero({items,detailItems,purchasableIds,productCatego
         </button>;
       })}
     </div>
-    {centerFaceControls&&availableIndex!==undefined&&<div className="rail-center-faces" role="group" aria-label="Center garment view">{(["front","back"] as const).map(face=><button key={face} type="button" aria-pressed={centerFace===face} onClick={()=>setCenterFace(face)}>{labels[face]}</button>)}</div>}
-    {size.carousel&&count>1&&<div className="relative z-10 mt-1 flex justify-center gap-1.5" role="group" aria-label={labels.show}>{items.map((item,i)=><button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex===i} onClick={()=>{if(availableIndex!==undefined&&i!==availableIndex){open(i);return;}stop();choose(i)}} className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring ${carouselIndex===i?"w-6 bg-foreground":"w-1.5 bg-foreground/25 hover:bg-foreground/45"}`}/>)}</div>}
+    {centerFaceControls&&current&&!current.locked&&<div className="rail-center-faces" role="group" aria-label="Selected garment view">{(["front","back"] as const).map(face=><button key={face} type="button" aria-pressed={centerFace===face} onClick={()=>setCenterFace(face)}>{labels[face]}</button>)}</div>}
+    {size.carousel&&count>1&&<div className="relative z-10 mt-1 flex flex-wrap justify-center gap-1.5" role="group" aria-label={labels.show}>{items.map((item,i)=><button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex===i} onClick={()=>{if(item.locked){open(i);return;}stop();choose(i)}} className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring ${carouselIndex===i?"w-6 bg-foreground":"w-1.5 bg-foreground/25 hover:bg-foreground/45"}`}/>)}</div>}
     <div className="relative z-10 flex flex-col items-center gap-4 px-6 pb-8 pt-4 text-center"><div id={`${uid}-caption`} aria-live="polite" className="min-h-[3.25rem]"><p key={current?.id??"caption"} className="animate-in fade-in text-sm font-medium [animation-duration:300ms] motion-reduce:animate-none">{current?current.name:caption}</p>{current?.description&&<p key={`${current.id}-d`} className="mx-auto mt-1 max-w-[42ch] text-[13px] leading-relaxed text-muted-foreground">{current.description}</p>}</div>{action}</div>
-    {openIndex!==null&&items[openIndex]&&(availableIndex!==undefined&&openIndex!==availableIndex
+    {openIndex!==null&&items[openIndex]&&(items[openIndex].locked
       ? <ComingSoon item={items[openIndex]} onClose={close} />
-      : <Detail uid={uid} slideIn={slideInDetails} items={detailItems ?? items} purchasableIds={purchasableIds} productCategories={productCategories} index={openIndex} initialSide={centerFaceControls&&openIndex===availableIndex?centerFace:"front"} detailAction={detailAction} renderPurchase={renderPurchase} hanger={hanger} labels={labels} reduced={reduced} source={()=>turns.current[openIndex]?.getBoundingClientRect()??null} onLift={lift=>setLifted(lift?openIndex:null)} onClose={()=>{const index=openIndex;returnFocus.current=index;close();if(!slideInDetails)impulse(index,(index%2?1:-1)*44)}}/>)}
+      : <Detail uid={uid} slideIn={slideInDetails} items={detailItems ?? items} purchasableIds={purchasableIds} productCategories={productCategories} index={openIndex} initialSide={centerFaceControls&&openIndex===active?centerFace:"front"} detailAction={detailAction} renderPurchase={renderPurchase} hanger={hanger} labels={labels} reduced={reduced} source={()=>turns.current[openIndex]?.getBoundingClientRect()??null} onLift={lift=>setLifted(lift?openIndex:null)} onClose={()=>{const index=openIndex;returnFocus.current=index;close();if(!slideInDetails)impulse(index,(index%2?1:-1)*44)}}/>)}
   </section>;
 }
 
@@ -791,11 +792,15 @@ function Detail({uid,items,purchasableIds,productCategories,index,initialSide,de
   const [side,setSide]=React.useState<"front"|"back">(initialSide),[shown,setShown]=React.useState(Boolean(slideIn));
   const productHeading = React.useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = React.useState(items[index].id);
+  const [selectedCategory, setSelectedCategory] = React.useState<string>();
   const item = items.find(product => product.id === selected) ?? items[index];
+  const productsById = new Map(items.map(product => [product.id, product]));
   const categories = Object.entries(productCategories ?? {}).flatMap(([name, ids]) => {
-    const products = ids.flatMap(id => items.filter(product => product.id === id));
+    const products = ids.flatMap(id => productsById.get(id) ?? []);
     return products.length ? [{ name, products }] : [];
   });
+  const group = categories.find(category => category.name === selectedCategory)?.products ?? [];
+  const position = group.findIndex(product => product.id === item.id);
   const angle=React.useRef({value:initialSide==="back"?180:0,target:initialSide==="back"?180:0,velocity:0,raf:0,last:0,dragging:false,startX:0,startAngle:0});
   const closing=React.useRef(false), exitAnimation=React.useRef<Animation|null>(null);
   const slideEntrance = React.useRef<Animation | null>(null);
@@ -898,14 +903,20 @@ function Detail({uid,items,purchasableIds,productCategories,index,initialSide,de
     <div className="mx-auto grid w-full max-w-5xl items-center gap-10 px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">{stage}<div className={`flex flex-col gap-4 text-center transition-[opacity,transform] delay-150 duration-500 motion-reduce:transition-none md:text-left ${shown?"translate-y-0 opacity-100":"translate-y-2 opacity-0"}`}>
       <p className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">{String(items.indexOf(item)+1).padStart(2,"0")} / {String(items.length).padStart(2,"0")}</p>
       <h3 ref={productHeading} id={titleId} tabIndex={-1} aria-live="polite" className="scroll-mt-20 text-2xl font-medium tracking-tight sm:text-3xl">{item.name}</h3>{item.description&&<p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>}
+      {group.length > 1 && <div className="flex items-center justify-center gap-4 md:justify-start" role="group" aria-label={selectedCategory}>
+        <button type="button" aria-label="Previous product" className="p-2" onClick={() => selectProduct(group[(position + group.length - 1) % group.length])}><ChevronLeft /></button>
+        <span aria-live="polite">{selectedCategory} {position + 1} / {group.length}</span>
+        <button type="button" aria-label="Next product" className="p-2" onClick={() => selectProduct(group[(position + 1) % group.length])}><ChevronRight /></button>
+      </div>}
       {renderPurchase?.(item,()=>figureRef.current?.getBoundingClientRect()??null)}
       {!!item.details?.length&&<ul className="flex flex-wrap justify-center gap-2 md:justify-start">{item.details.map(detail=><li key={detail} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{detail}</li>)}</ul>}
       <div role="group" aria-label={`${labels.front} / ${labels.back}`} className="mt-2 inline-flex justify-center gap-6 md:justify-start">{(["front","back"] as const).map(face=><button key={face} type="button" aria-pressed={side===face} onClick={()=>turnTo(face)} className={`relative min-h-11 pb-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${side===face?"text-foreground":"text-muted-foreground hover:text-foreground"}`}>{face==="front"?labels.front:labels.back}<span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px origin-left bg-foreground transition-transform duration-300 motion-reduce:transition-none ${side===face?"scale-x-100":"scale-x-0"}`}/></button>)}</div>
     </div>
     </div>
     {categories.length>0&&<section aria-labelledby={`${uid}-categories`} className={`grid min-w-0 gap-5 py-6 transition-opacity duration-300 motion-reduce:transition-none ${shown?"opacity-100":"opacity-0"}`}>
-      <CategoryCarousel id={`${uid}-categories`} categories={categories} reduced={reduced} onChoose={({ products }) => {
-        const current = products.findIndex(product => product.id === selected);
+      <CategoryCarousel id={`${uid}-categories`} categories={categories} reduced={reduced} onChoose={({ name, products }) => {
+        setSelectedCategory(name);
+        const current = selectedCategory === name ? products.findIndex(product => product.id === selected) : -1;
         selectProduct(current < 0
           ? products.find(product => purchasableIds?.includes(product.id)) ?? products[0]
           : products[(current + 1) % products.length]);

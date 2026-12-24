@@ -144,7 +144,7 @@ function FitCamera({assetId,reset,bounds,onFit}:{assetId:string;reset:number;bou
   return null
 }
 
-export default function Mockup3DViewer({asset,color,seed,replay,active=true,hoverView,view,relaxed=false}:{asset:MockupAsset;color:string;seed:number;replay:number;active?:boolean;hoverView?:'front'|'back';view?:{side:'front'|'back'};relaxed?:boolean}) {
+export default function Mockup3DViewer({asset,color,seed,replay,active=true,hoverView,view,showEmblem=true,relaxed=false}:{asset:MockupAsset;color:string;seed:number;replay:number;active?:boolean;hoverView?:'front'|'back';view?:{side:'front'|'back'};showEmblem?:boolean;relaxed?:boolean}) {
   const host=useRef<HTMLDivElement>(null)
   const [attempt,setAttempt]=useState(0),[reset,setReset]=useState(0),[distance,setDistance]=useState(6)
   const [bounds,setBounds]=useState<[number,number,number]>([2.8,2.8,1.2])
@@ -188,7 +188,7 @@ export default function Mockup3DViewer({asset,color,seed,replay,active=true,hove
         <directionalLight position={[3,4,5]} intensity={2.4}/><directionalLight position={[-4,2,1]} intensity={1.1}/><directionalLight position={[1,3,-4]} intensity={2}/>
         <Suspense fallback={null}>
           <group scale={relaxed ? [1.08, 1, 1.06] : [1, 1, 1]}>
-            <ObjGarment key={assetId} asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={setBounds}/>
+            <ObjGarment showEmblem={showEmblem} key={assetId} asset={asset} color={color} seed={seed} replay={replay} active={active&&!hoverView} onBounds={setBounds}/>
           </group>
           <FirstModelFrame key={`first-frame-${assetId}`} onReady={modelReady}/>
         </Suspense>
