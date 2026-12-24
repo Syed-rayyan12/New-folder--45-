@@ -10,7 +10,7 @@ export function MusicToggle({ enabled = false }: { enabled?: boolean }) {
     if (!enabled) return
     stopped.current = localStorage.getItem('prvlg-sound') === 'muted'
     setOff(stopped.current)
-    const track = new Audio('/images/new-prvlg-song.mp3')
+    const track = new Audio('/images/new-song.mp3')
     track.loop = true
     track.preload = 'auto'
     track.volume = .45
